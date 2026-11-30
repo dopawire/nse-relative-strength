@@ -131,7 +131,14 @@ def compose(data, watch=None, save=True):
             if h.get("bo") is None and h.get("et") is not None:
                 state += (f", early trigger {h['et']:g} hit {day_txt(h['ebd'])[:-5]}" if h.get("ebd")
                           else f", early trigger {h['et']:g}") + f" (stop {h['es']:g})"
+            if h.get("uc"):
+                state += ", at the upper circuit"
             lines.append(row(s) + e(f" · pole +{h['g']:.0f}%, flag −{h['fd']:.0f}%, {state}{dry} · ASM?"))
+    near = [x for x in d.get("htf_radar") or []
+            if x["miss"] == ["rest"] and (ms.get(x["s"]) or {}).get("htr")][:3]
+    if near:
+        lines += ["", "<b>HTF radar</b> (not setups yet — pole done, resting): "
+                  + e(", ".join(f"{x['s']} (+{ms[x['s']]['htr']['g']:.0f}%)" for x in near))]
     if reg["level"] == "off":
         lines.append("<i>Risk-off: breakouts have only matched NIFTY on such days — be very selective.</i>")
 

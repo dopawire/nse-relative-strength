@@ -25,7 +25,7 @@ from bisect import bisect_left, bisect_right
 import build_rs as B
 from rs_engine import decide, flows, nse_archive, track
 from rs_engine.config import ADR_PERIOD, CORP_ACTION_JUMP, EMA_PERIODS, ILLIQUID_TURNOVER_CR, WINDOW
-from rs_engine.maths import (HTF_SESSIONS, WEEKLY_SESSIONS, htf_state, index_trend, ipo_metrics,
+from rs_engine.maths import (HTF_SESSIONS, WEEKLY_SESSIONS, htf_radar, htf_state, index_trend, ipo_metrics,
                              htf_dates, listing_vsince, week_key, weekly_trend)
 
 
@@ -155,8 +155,8 @@ class Stock:
         wcl = [self.c[j] for j in self.wend[bisect_left(self.wend, start):bisect_left(self.wend, i)]]
         wk = weekly_trend(wcl + [self.c[i]])
         hs0 = max(i - HTF_SESSIONS + 1, bisect_left(self.ds, since), 0)
-        htf = htf_dates(htf_state(self.c[hs0:i + 1], self.h_arr[hs0:i + 1], self.l_arr[hs0:i + 1],
-                                  self.v_arr[hs0:i + 1]), self.ds[hs0:i + 1])
+        bars = [a[hs0:i + 1] for a in (self.c, self.h_arr, self.l_arr, self.v_arr)]
+        htf, htr = htf_dates(htf_state(*bars), self.ds[hs0:i + 1]), htf_radar(*bars)
         nw = None
         if self.ds[0] > window_start:
             nw = len([d for d in self.ds[:i + 1] if d >= window_start])
@@ -174,7 +174,7 @@ class Stock:
                 "industry": self.u["industry"], "cap": cap,
                 "e": e, "b": rse, "h": h, "a": a, "l": price, "nw": nw,
                 "m1": self.ret(i, sess(20)), "m3": self.ret(i, sess(63)), "w1": self.ret(i, sess(5)),
-                "tv": tv, "vr": vr, "vd": vd, "tt": tt, "ipo": ipo, "wk": wk, "htf": htf, "_i": i}
+                "tv": tv, "vr": vr, "vd": vd, "tt": tt, "ipo": ipo, "wk": wk, "htf": htf, "htr": htr, "_i": i}
 
     def rr_score(self, i):
         if i <= 63:

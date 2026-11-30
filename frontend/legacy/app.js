@@ -1215,7 +1215,7 @@
     dhi: '20-day average delivery ≥ 50% — steady buying into demat (breakouts ranked higher)',
     dlo: 'today’s delivery below 80% of its average — more intraday churn than buying (breakouts ranked lower)',
     near10: 'within 5% above its 10-week SMA — close to the weekly support line, a low-risk entry',
-    vdry: 'average volume in the flag under 70% of the pole’s — sellers gone; in the NSE test these HTFs did far better (ranked first)',
+    vdry: 'average volume in the flag, up to the day before the breakout, under 70% of the pole’s (ranked first) — better in a small NSE test, not proven; much drier is not better',
   };
   // upcoming event within 14 days: results get the loud badge (gap risk)
   function evBadge(ev) {
@@ -1317,17 +1317,18 @@
         <td>${inBrk.has(m.s) ? '<span class="dc-tag t-brk" title="also in today\'s breakout watch (top 25)">Breakout watch</span>' : ''}${inIpo.has(m.s) ? '<span class="dc-tag t-brk" title="also in today\'s IPO bases list — a listing under a year old">IPO base</span>' : ''}${tagCell(m)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="dc-empty">No leader is in a rising weekly trend that isn\'t already extended right now.</div>';
     const when = d => d ? `${fmtDay(d)} close` : '';
-    const volX = x => x == null ? '' : ` · ${x.toFixed(1)}× vol`;
+    // a close locked at the upper circuit trades little: its volume says nothing
+    const volX = h => h.uc ? ' · upper circuit' : h.vx == null ? '' : ` · ${h.vx.toFixed(1)}× vol`;
     const htfState = h => h.bo == null
       ? `<span class="tnum">${(-h.dist).toFixed(1)}% below</span><span class="dc-sub2">in the flag</span>`
-      : `<span class="tnum">${tone(h.dist)} above</span><span class="dc-sub2">broke out ${when(h.bod)}${volX(h.vx)}</span>`;
+      : `<span class="tnum">${tone(h.dist)} above</span><span class="dc-sub2">broke out ${when(h.bod)}${volX(h)}</span>`;
     // early trigger: the high of a tight 10-day range inside the flag (stop: its low)
     const htfEarly = h => {
       if (h.et == null || (h.bo != null && h.eb == null)) return '<span class="dc-muted">—</span>';
       // risk of the early entry: trigger → stop (not today's price → stop)
       const risk = ` (${((1 - h.es / h.et) * 100).toFixed(0)}% risk)`;
       return h.eb != null
-        ? `<b class="tnum">${utils.fmtPrice(h.et)} hit</b><span class="dc-sub2">${when(h.ebd)} · stop ${utils.fmtPrice(h.es)}${risk}</span>`
+        ? `<b class="tnum">${utils.fmtPrice(h.et)} hit</b><span class="dc-sub2">${when(h.ebd)}${h.bo == null && h.uc ? ' · upper circuit' : ''} · stop ${utils.fmtPrice(h.es)}${risk}</span>`
         : `<span class="tnum">${utils.fmtPrice(h.et)}</span><span class="dc-sub2" title="a close above it is the early entry">stop ${utils.fmtPrice(h.es)}${risk}</span>`;
     };
     const htfTable = list => list.length ? `<div class="scan-table-wrap"><table class="scan-table dc-table">
@@ -1338,7 +1339,7 @@
         <th title="the pole high — the breakout level (set your alert here)">Pivot</th>
         <th title="the last close vs the pivot — completed sessions only (the data updates after the 15:30 close)">vs pivot</th>
         <th title="the high of a tight 10-day range inside the flag (≤ 2.5 ADR): a close above it is the early, lower-priced entry; stop under the range low">Early trigger</th>
-        <th title="average volume in the flag ÷ average volume in the pole — under 0.7 = drying up">Flag vol</th>
+        <th title="average volume in the flag (up to the day before the breakout or early trigger) ÷ average volume in the pole — under 0.7 = drying up">Flag vol</th>
         <th title="average daily range, 20 days — size the stop with it">ADR</th>
         <th title="average daily traded value, 20 sessions">₹ cr/day</th><th>Setup</th></tr></thead>
       <tbody>${list.slice(0, 15).map((m, i) => `<tr class="dc-tr" data-sym="${utils.esc(m.s)}">
@@ -1357,6 +1358,30 @@
         <td class="tnum">${m.tv == null ? '—' : m.tv.toFixed(0)}</td>
         <td>${inBrk.has(m.s) ? '<span class="dc-tag t-brk" title="also in today\'s breakout watch (top 25)">Breakout watch</span>' : ''}${tagCell(m)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="dc-empty">No liquid stock is in a high tight flag right now — they are rare (a few a month, mostly in strong markets).</div>';
+    // radar: not setups — what each one still lacks
+    const missOf = new Map((D.htf_radar || []).map(x => [x.s, x.miss]));
+    const radar = pick((D.htf_radar || []).map(x => x.s)).filter(m => m.htf || m.htr);
+    const missText = (m, k) => k === 'pole' ? `pole ${m.htr.pole.toFixed(0)} points short of +${HR.minPole}%`
+      : k === 'rest' ? `needs ${m.htr.rest} more session${m.htr.rest === 1 ? '' : 's'} of rest`
+      : k === 'deep' ? `flag ${m.htr.deep.toFixed(1)} points too deep`
+      : [(m.tv || 0) < S.minTurnoverCr && `only ₹${(m.tv || 0).toFixed(1)} cr/day`, (m.l || 0) < S.minPrice && `price under ₹${S.minPrice}`].filter(Boolean).join(', ');
+    const radarTable = list => list.length ? `<div class="scan-table-wrap"><table class="scan-table dc-table">
+      <thead><tr><th>#</th><th>Stock</th><th>Industry</th><th>Price</th><th title="RS rating 1-99 vs all stocks">RS</th>
+        <th title="the run-up: low to the high, and how many sessions it took">Pole</th>
+        <th title="deepest pullback from the high, and sessions since the high">Flag</th>
+        <th title="the pole high so far — it becomes the pivot if the flag completes">High</th><th>vs high</th>
+        <th title="average daily traded value, 20 sessions">₹ cr/day</th><th>What's missing</th></tr></thead>
+      <tbody>${list.map((m, i) => { const r = m.htr || m.htf; return `<tr class="dc-tr" data-sym="${utils.esc(m.s)}">
+        <td class="tnum">${i + 1}</td>
+        <td class="dc-nm">${utils.esc(m.n.replace(/\s+(Limited|Ltd\.?)$/i, ''))}<span class="msym">${utils.esc(m.s)} · ${utils.esc((CAP_LABEL[m.cap] || '').replace(' cap', ''))}${evBadge(m.ev)}</span></td>
+        <td class="dc-ind">${inLead(m) ? '<span class="dc-hot" title="in a leading industry / sector">●</span>' : ''}${utils.esc(m.industry || '')}</td>
+        <td class="tnum">${utils.fmtPrice(m.l)}</td><td class="tnum"><b>${m.rr ?? '—'}</b></td>
+        <td class="tnum">+${r.g.toFixed(0)}%<span class="dc-sub2">${r.pw} sessions</span></td>
+        <td class="tnum">−${r.fd.toFixed(0)}%<span class="dc-sub2">${r.fw} sessions</span></td>
+        <td class="tnum">${utils.fmtPrice(r.p)}</td><td class="tnum">${tone(r.dist)}</td>
+        <td class="tnum">${m.tv == null ? '—' : m.tv < 10 ? m.tv.toFixed(1) : m.tv.toFixed(0)}</td>
+        <td>${(missOf.get(m.s) || []).map(k => utils.esc(missText(m, k))).join('<br>')}</td></tr>`; }).join('')}</tbody></table></div>`
+      : '<div class="dc-empty">Nothing is forming: no liquid stock has run 80% and is holding near its high.</div>';
     const checks = reg.checks.map(c => `<li class="${c.ok === null ? 'na' : c.ok ? 'ok' : 'no'}">
         <span class="dc-ck">${c.ok === null ? '–' : c.ok ? '✓' : '✗'}</span>${c.t}<span class="dc-cv">${utils.esc(c.v)}</span></li>`).join('');
     const indRows = leadInd.map(r => `<div class="dc-ind-row"><b>${utils.esc(r.name)}</b>
@@ -1371,9 +1396,10 @@
       ipo: { name: 'IPO bases', file: 'ipo_bases', list: ipos },
       wk: { name: 'Weekly trend above 10W SMA', file: 'weekly_10w', list: weekly },
       htf: { name: 'High tight flags', file: 'high_tight_flags', list: htfs },
+      radar: { name: 'HTF radar', file: 'htf_radar', list: radar, solo: true },   // not setups: left out of "all lists"
     };
     const tvList = k => TV_LISTS[k].list.map(m => tvSym(m.s)).join(',');
-    const tvAll = () => Object.values(TV_LISTS).filter(t => t.list.length)
+    const tvAll = () => Object.values(TV_LISTS).filter(t => t.list.length && !t.solo)
       .map(t => `###${t.name},${t.list.map(m => tvSym(m.s)).join(',')}`).join(',');
     const tvButtons = (k, shown) => {
       const n = TV_LISTS[k].list.length;
@@ -1424,12 +1450,18 @@
         <section class="dc-wide"><div class="dc-h3row"><h3>7 · High tight flags — a +${HR.minPole}% pole, then a tight flag <span class="dc-muted">${htfs.length} stocks</span></h3>${tvButtons('htf', 15)}</div>
           <div class="dc-note">The rare, explosive pattern: up ≥ ${HR.minPole}% in ≤ ${HR.poleWeeks} weeks (the pole), then a pullback of ≤ ${HR.maxFlag}% lasting ${HR.flagWeeks[0]}–${HR.flagWeeks[1]} weeks (the flag);
             buy the first close above the pivot (the pole high). Listed while in the flag, and for ${HR.boDays} sessions after a breakout that holds. ≥ ₹${S.minTurnoverCr} cr/day only.
-            <span class="dc-tag t-vdry">Flag vol dry-up</span> ranks first — in the NSE test (86 breakouts, 2024–26) those beat NIFTY 500 by +6.8% over 20 sessions and 26% went +50% within 3 months
-            (without dry-up +2.8%, 15%); but the median trade was flat, so use a stop (≈ 8% / under the flag low) and let the few big winners run.
+            <span class="dc-tag t-vdry">Flag vol dry-up</span> (under 0.7× the pole, counted up to the day before the breakout) ranks first.
+            NSE test, 2024–26, 20 sessions vs NIFTY 500: 41% of 85 breakouts closed at the upper circuit, where you usually can't buy; the other 50 averaged +4.1% (median −0.4%).
+            Of those, 29 with dry-up +8.6%, 21 without −2.3% — a small sample, so promising rather than proven. Much drier is not better, and heavier breakout volume didn't help.
+            The typical trade is about flat, so use a stop (≈ 8% / under the flag low) and let the few big winners run.
             <b>Early trigger</b> — a close above a tight 10-day range inside the flag gets you in a median 8% below the pivot: in the test (44 cases) 41% reached 2× the risk before the stop
             (+0.24R a trade vs +0.06R buying the pivot), and 68% went on to clear the pivot. The stop is the range low — often 10–13% away, and a tighter stop just got shaken out — so take a smaller position.
             <b>India check:</b> a stock up 100% in weeks is often put in NSE's <b>ASM</b> list (higher margin, sometimes trade-for-trade) — look it up before buying; circuit limits can gap through a stop.</div>
           ${htfTable(htfs)}</section>
+        <section class="dc-wide"><div class="dc-h3row"><h3>8 · High tight flag radar — forming or near misses <span class="dc-muted">${radar.length} stocks</span></h3>${tvButtons('radar', 20)}</div>
+          <div class="dc-note"><b>Not setups.</b> Liquid stocks with a pole of +80% or more that still lack something, then complete flags that trade too little for the list.
+            They move up by themselves when the missing part is there; until then there is no entry. Not backtested and not in the track record.</div>
+          ${radarTable(radar)}</section>
         ${extended.length ? `<section class="dc-wide"><h3>${sec++} · Don't chase — extended leaders</h3>
           <div class="dc-note">Up > 20% in a week or > ${S.maxMonth}% in a month: wait for a base or a pullback.</div>
           <div class="dc-chips">${ext}</div></section>` : ''}

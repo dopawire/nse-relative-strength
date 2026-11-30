@@ -34,10 +34,22 @@ IPO = {"minAge": 10, "maxAge": 250, "maxOffHigh": 10, "minAdr": 2, "maxAdr": 10,
 # 54% beat it — vs +1.2% for RS-80 stocks below their 10-week line.
 WEEKLY = {"sma": 10, "minRS": 90, "minAdr": 2, "maxAdr": 8, "maxWeek": 15, "maxMonth": 50, "near": 5}
 # High Tight Flags (maths.htf_state finds them): liquid stocks only.  NSE
-# test of htf_state itself (86 liquid breakouts, Nov 2024 – Nov 2026): +4.8%
-# vs NIFTY 500 over 20 sessions; with volume drying up in the flag +6.8%, 37%
-# reached +20% before −8% and 26% went +50% within 3 months (without: +2.8%,
-# 29%, 15%; ordinary breakouts: 24%, 6%).  Fat tail, median ≈ flat — stops.
+# test of htf_state itself (Nov 2024 – Nov 2026; delisted stocks missing, so
+# a little flattered), 20 sessions vs NIFTY 500, 90% range by month:
+#   85 liquid pivot breakouts   mean +4.8% (−0.7 … +11.5), median −1.5%
+#   41% of them closed at the upper circuit; the 50 that could be bought:
+#                               mean +4.1% (−0.7 … +11.5), median −0.4%
+#   of those 50, flag volume < 0.7× the pole's BEFORE the breakout: 29, mean
+#   +8.6%, median +1.8%, 59% beat it; not dry: 21, −2.3%, −4.9%, 38%.  Same
+#   sign in both halves (all liquid: +9.6 / +4.8, then +7.0 / −9.5).  Small
+#   sample, chosen after several looks — promising, not proven.  Counting
+#   the breakout day's volume (as before 30-Nov-2026) had no edge.
+#   Drier is not better: < 0.4× averaged −3.9% at the pivot (17).
+#   Breakout volume: ≥ 1.5× the flag did no better (buyable: +1.9%, 41 cases,
+#   vs +13.7% on only 9 below it), so it isn't used.
+#   Keeping the old pole when a new high beats it by 1–5% (RATNAVEER) was
+#   tested and rejected: the 17 / 30 / 50 breakouts 2 / 3 / 5% would add had
+#   medians of −6.3 / −5.4 / −4.5% (1%: 8, median −2.8%).
 # Early trigger (a close above a tight 10-day range inside the flag, stop at
 # its low): 44 entries, 41% reached 2R before the stop (+0.24R vs +0.06R at
 # the pivot with −8%), 20-day median +1.9% vs −1.5%, 68% went on to clear the
@@ -46,6 +58,7 @@ WEEKLY = {"sma": 10, "minRS": 90, "minAdr": 2, "maxAdr": 8, "maxWeek": 15, "maxM
 HTF_RULES = {"minPole": 100, "poleWeeks": 9, "maxFlag": 25, "flagWeeks": [1, 8], "dry": 0.7,
              "boDays": 5}
 N_BREAKOUTS, N_PULLBACKS, N_EXTENDED, N_IPOS, N_WEEKLY, N_HTF = 25, 15, 12, 15, 25, 15
+N_RADAR, N_RADAR_THIN = 15, 5
 
 
 def median(xs):
@@ -219,7 +232,8 @@ def weekly_trend(m):
 
 
 def htf_dry(m):
-    """Volume in the flag under 70% of the pole's — the HTF's best tell."""
+    """Volume in the flag (up to the session before the breakout) under 70%
+    of the pole's."""
     d = (m.get("htf") or {}).get("dry")
     return d is not None and d < HTF_RULES["dry"]
 
@@ -229,6 +243,17 @@ def htf_stage(m):
     set, 3 still basing — the order to look at them."""
     h = m.get("htf") or {}
     return 0 if h.get("bo") is not None else 1 if h.get("eb") is not None else 2 if h.get("et") else 3
+
+
+def htf_missing(m):
+    """Why a stock is on the HTF radar instead of the list: codes of what is
+    missing ("pole", "rest", "deep", "thin"); empty = not on the radar."""
+    if m.get("htf"):
+        return [] if _liquid(m) else ["thin"]
+    r = m.get("htr")
+    if not r or not _liquid(m):
+        return []                                  # two faults: not worth watching
+    return [k for k in ("pole", "rest", "deep") if r[k]]
 
 
 def near_10w(m):
@@ -334,6 +359,11 @@ def analyse(stocks, market=None, osc=None, fii_month=None, group_pct=None):
     # HTF: drying volume first, then nearest the pivot (fresh breakouts lead)
     htf = sorted((m for m in stocks if m.get("htf") and _liquid(m) and not m.get("nw")),
                  key=lambda m: (not htf_dry(m), htf_stage(m), -m["htf"]["dist"], m["s"]))
+    # Radar: not setups — poles still forming or resting, near misses, and
+    # valid flags too thinly traded for the list.  Fewest things missing first
+    radar = sorted((m for m in stocks if not m.get("nw") and htf_missing(m)),
+                   key=lambda m: (len(htf_missing(m)), -(m.get("htf") or m["htr"])["dist"], m["s"]))
+    radar = [m for m in radar if not m.get("htf")][:N_RADAR] + [m for m in radar if m.get("htf")][:N_RADAR_THIN]
     ext = [m for m in live if (m.get("rr") or 0) >= S["minRS"] and _liquid(m)
            and ((m.get("w1") or 0) > 20 or (m.get("m1") or 0) > S["maxMonth"])]
     ext.sort(key=lambda m: -(m.get("w1") or 0))
@@ -356,6 +386,7 @@ def analyse(stocks, market=None, osc=None, fii_month=None, group_pct=None):
         "ipos": [m["s"] for m in ipo],
         "weekly": [m["s"] for m in wkl],
         "htf": [m["s"] for m in htf],
+        "htf_radar": [{"s": m["s"], "miss": htf_missing(m)} for m in radar],
         "rules": {k: list(v) if isinstance(v, tuple) else v for k, v in SWING.items()},
         "ipo_rules": dict(IPO),
         "weekly_rules": dict(WEEKLY),

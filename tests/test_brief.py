@@ -33,6 +33,17 @@ def test_compose_brief(tmp_path, monkeypatch):
     assert send_brief.compose({"levels": []}, []) is None
 
 
+def test_brief_htf_radar_and_circuit(tmp_path, monkeypatch):
+    monkeypatch.setattr(watchlist, "STATE", str(tmp_path / "st.json"))
+    d = data()
+    assert "HTF radar" not in send_brief.compose(d, [])
+    m = d["levels"][0]["groups"][0]["members"][0]
+    m["htf"]["uc"], m["htr"] = 1, {"g": 114.0}
+    d["decide"]["htf_radar"] = [{"s": "AAA", "miss": ["rest"]}, {"s": "AAA", "miss": ["pole"]}, {"s": "GONE", "miss": ["rest"]}]
+    txt = send_brief.compose(d, [])
+    assert "at the upper circuit" in txt and "resting): AAA (+114%)" in txt and "GONE" not in txt
+
+
 def test_watchlist_alerts_ema_cross_and_rerun(tmp_path):
     st = str(tmp_path / "state.json")
     d0 = data(e20=0)

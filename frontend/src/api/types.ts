@@ -20,7 +20,11 @@ export interface WeeklyInfo { s: number; d: number | null; u: number; n: number 
 export interface HtfInfo {
   p: number; g: number; pw: number; fd: number; fw: number; dist: number;
   dry: number | null; bo: number | null; et: number | null; es: number | null; eb: number | null;
-  vx: number | null; bod?: string | null; ebd?: string | null;
+  vx: number | null; uc?: 0 | 1 | null; bod?: string | null; ebd?: string | null;
+}
+
+export interface HtfRadarInfo {
+  p: number; g: number; pw: number; fd: number; fw: number; dist: number; pole: number; rest: number; deep: number;
 }
 
 export interface Member {
@@ -29,7 +33,7 @@ export interface Member {
   m1?: number | null; m3?: number | null; d1?: number | null; w1?: number | null;
   cap?: string | null; tv?: number | null; rr?: number | null; vr?: number | null; vd?: number | null;
   tt?: number | null; dl?: number | null; dla?: number | null; ev?: string | null;
-  ipo?: IpoInfo | null; wk?: WeeklyInfo | null; htf?: HtfInfo | null;
+  ipo?: IpoInfo | null; wk?: WeeklyInfo | null; htf?: HtfInfo | null; htr?: HtfRadarInfo | null;
 }
 
 export interface Group { id: number; name: string; n: number; pct: number; dp?: number | null; r: number[]; members: Member[] }
@@ -64,6 +68,7 @@ export interface Decide {
   focus: string[]; turning: string[]; avoid: string[]; cap: string | null;
   lead_ind: string[]; hot: string[];
   breakouts: string[]; pullbacks: string[]; extended: string[]; ipos: string[]; weekly: string[]; htf: string[];
+  htf_radar?: { s: string; miss: string[] }[];
   rules: Record<string, number | number[]>;
   ipo_rules: Record<string, number>; weekly_rules: Record<string, number>;
   htf_rules: Record<string, number | number[]>;

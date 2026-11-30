@@ -35,7 +35,7 @@ export const TAG_TIP: Record<string, string> = {
   dhi: '20-day average delivery ≥ 50% — steady buying into demat (breakouts ranked higher)',
   dlo: 'today’s delivery below 80% of its average — more intraday churn than buying (breakouts ranked lower)',
   near10: 'within 5% above its 10-week SMA — close to the weekly support line, a low-risk entry',
-  vdry: 'average volume in the flag under 70% of the pole’s — sellers gone; in the NSE test these HTFs did far better (ranked first)',
+  vdry: 'average volume in the flag, up to the day before the breakout, under 70% of the pole’s (ranked first) — better in a small NSE test, not proven; much drier is not better',
 };
 
 /** "A", "A and B", "A, B, and C" */

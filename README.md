@@ -113,11 +113,16 @@ A website (FastAPI backend + React frontend in `frontend/`, served on
   breakout that holds (≥ 95% of the pivot, ≤ 15% above it); liquid stocks
   only (≥ ₹5 cr/day, ≥ ₹50).  Each row shows the pole, flag depth and
   length, the pivot, today's distance to it and flag ÷ pole volume; *Flag vol
-  dry-up* (< 0.7×) ranks first.  NSE test of the function itself (86 liquid
-  breakouts, Nov 2024 – Nov 2026): +4.8% vs NIFTY 500 over 20 sessions;
-  with dry-up +6.8%, 37% reached +20% before −8% and 26% went +50% within 3
-  months (without: +2.8%, 29%, 15%; ordinary flag breakouts 24%, 6%).  The
-  median trade is flat — the edge is a fat tail, so stops matter; 2025 H1's
+  dry-up* (< 0.7×, counted up to the session before the breakout or early
+  trigger) ranks first.  NSE test of the function itself (Nov 2024 – Nov
+  2026, 20 sessions vs NIFTY 500, delisted stocks missing): 85 liquid
+  breakouts averaged +4.8% (median −1.5%), but 41% closed at what looks
+  like the upper circuit, where you usually can't buy; the other 50: +4.1%
+  (90% range −0.7 … +11.5, median −0.4%) — with dry-up +8.6% (29), without
+  −2.3% (21).  Dry did better in both halves, but the sample is small and
+  the definition was picked after several looks; < 0.4× was not better.
+  Counting the breakout day's volume, as before 30 Nov 2026, had no edge.
+  The median trade is flat — the edge is a fat tail, so stops matter; 2025 H1's
   small-cap correction saw almost none work.  India specifics in the page
   note: such runs often land in NSE's ASM list, and circuit limits can gap
   through a stop.  Illiquid / SME HTFs looked better on paper but are left
@@ -132,7 +137,14 @@ A website (FastAPI backend + React frontend in `frontend/`, served on
   even, so the guidance is a smaller position, not a tighter stop.  Rows rank
   dry-up first, then: pivot broken → early trigger hit → trigger set →
   basing.  Breakout-day volume vs the flag (`vx`) is shown but not ranked —
-  in the test high-volume breakouts did no better.
+  in the test high-volume breakouts did no better (the US 1.5× rule of thumb
+  would reject half the circuit-locked ones, which trade little because
+  nobody sells); an *upper circuit* close is marked instead of its volume.
+  **HTF radar** (`maths.htf_radar`) — not setups: liquid stocks with a pole
+  ≥ +80% and a pullback ≤ 30% that lack something (pole length, rest, depth),
+  then complete flags too thinly traded for the list, each with what is
+  missing.  Not backtested, not in the track record.  Keeping the old pole
+  when a new high beats it by 1–5% was tested and rejected (median −3 to −6%).
   **New listings:** a stock's first 10 sessions after listing (listing-day
   volume is often 50–100× normal) are left out of every volume average —
   volume ×, dry-up and the HTF flag/pole ratio (`maths.listing_vsince`).

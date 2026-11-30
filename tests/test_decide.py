@@ -239,6 +239,21 @@ def test_htf_list():
     assert track.pick_record({**d, "asof": "2026-11-26"})["htf"] == d["htf"]
 
 
+def test_htf_radar_list():
+    def radar(s, dist=-5.0, pole=0.0, rest=0, deep=0.0, **kw):
+        m = stock(s, "Alpha", **kw)
+        m["htr"] = {"p": 500.0, "g": 90.0, "pw": 30, "fd": 15.0, "fw": 2, "dist": dist,
+                    "pole": pole, "rest": rest, "deep": deep}
+        return m
+    d = decide.analyse(universe() + [
+        radar("RTWO", dist=-1, pole=5.0, rest=2), radar("RREST", dist=-3, rest=2), radar("RDEEP", dist=-20, deep=1.0),
+        radar("RTHIN", tv=1, rest=1), radar("RNEW", nw=5, rest=1),      # thin AND incomplete / new: not watched
+        htf_stock("HTHIN", tv=1), htf_stock("HGOOD")])
+    assert d["htf_radar"] == [{"s": "RREST", "miss": ["rest"]}, {"s": "RDEEP", "miss": ["deep"]},
+                              {"s": "RTWO", "miss": ["pole", "rest"]}, {"s": "HTHIN", "miss": ["thin"]}]
+    assert d["htf"] == ["HGOOD"]
+
+
 def test_htf_stage_order():
     a = htf_stock("STAGE3", dist=-2)                          # basing, no trigger
     b = htf_stock("STAGE2", dist=-9)

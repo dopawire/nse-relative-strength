@@ -49,7 +49,8 @@ class MemberOut(BaseModel):
     ev: str | None = None     # next corporate event within 14 days: "YYYY-MM-DD Results"
     ipo: dict | None = None   # mainboard IPO in the last year: {d, p, n, g, x}
     wk: dict | None = None    # weekly 10-SMA trend: {s: SMA, d: % vs it, u: rising, n: weeks above}
-    htf: dict | None = None   # High Tight Flag: {p, g, pw, fd, fw, dist, dry, bo}
+    htf: dict | None = None   # High Tight Flag (maths.htf_state)
+    htr: dict | None = None   # forming / near-miss HTF (maths.htf_radar)
 
 
 class GroupOut(BaseModel):

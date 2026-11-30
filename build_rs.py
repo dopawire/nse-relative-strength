@@ -55,7 +55,7 @@ from rs_engine.maths import (percentrank_inc, ema_flags, rs_ema_flag,
                              last_break_date, pct_off_high, adr_pct,
                              equal_weight_rs, period_return, avg_turnover_cr, index_trend,
                              setup_metrics, is_illiquid, ipo_metrics, weekly_closes, weekly_trend,
-                             htf_from_series, listing_vsince,
+                             htf_from_series, htf_radar_from_series, listing_vsince,
                              rs_ratings)
 from rs_engine.breadth import (compute_breadth, compute_macro_breadth,
                                detect_breadth_divergence)
@@ -956,6 +956,8 @@ def save_rs_json(levels, breadth, meta, path, rotation=None, flows=None, post=No
                     members_out[-1]["wk"] = m["wk"]
                 if m.get("htf"):              # High Tight Flag setup (maths.htf_state)
                     members_out[-1]["htf"] = m["htf"]
+                if m.get("htr"):              # forming / near-miss HTF (maths.htf_radar)
+                    members_out[-1]["htr"] = m["htr"]
             level_data["groups"].append({
                 "id": gid, "name": it["name"],
                 "n": it["n"], "pct": round(it["pct"], 4),
@@ -1186,6 +1188,9 @@ def main():
                       "htf": htf_from_series(ser, highs.get(sym, {}), lows.get(sym, {}),
                                              volumes.get(sym, {}), since=brk,
                                              vsince=listing_vsince(ser, min(bench))),
+                      "htr": htf_radar_from_series(ser, highs.get(sym, {}), lows.get(sym, {}),
+                                                   volumes.get(sym, {}), since=brk,
+                                                   vsince=listing_vsince(ser, min(bench))),
                       **setup_metrics(ser, highs.get(sym, {}), lows.get(sym, {}),
                                       volumes.get(sym, {}), since=brk,
                                       vsince=listing_vsince(ser, min(bench))),

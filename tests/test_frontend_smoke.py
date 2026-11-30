@@ -187,10 +187,16 @@ def test_swing_lists_and_tradingview_exports(server, browser):
             page.click("button[data-act=all]")
         allt = open(dl.value.path()).read()
         assert allt.startswith("###Breakout watch,") and want in allt
+        assert "radar" not in allt.lower()                        # not setups: left out of "all lists"
     if D.get("htf"):
         heads = [h.inner_text().lower() for h in page.query_selector_all("[data-testid=tbl-htf] th")]
         for h in ("pole", "flag", "pivot", "vs pivot", "early trigger", "flag vol"):
             assert h in heads                                     # (headers are CSS-uppercased)
+    radar = [x["s"] for x in D.get("htf_radar") or []]
+    rows = page.query_selector_all("[data-testid=tbl-radar] tbody tr")
+    assert [r.get_attribute("data-sym") for r in rows] == radar
+    for r in rows:                                                # every row says what it lacks
+        assert r.query_selector("td:last-child div").inner_text().strip()
     page.locator("[data-testid=tbl-breakouts] tbody tr").first.click()        # stock chart
     page.wait_for_selector("[data-testid=stock-chart] svg path")
     page.keyboard.press("Escape")

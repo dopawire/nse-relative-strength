@@ -294,6 +294,40 @@ def test_htf_in_flag_then_breakout():
     assert maths.htf_state(*_htf_bars(extra=(250.0,))) is None         # > 15% above: extended
 
 
+def test_htf_dry_ends_before_the_breakout():
+    flag = 40_000 / 150_000
+    for extra in ((215.0,), (215.0, 214.0, 216.0)):      # breakout volume 200k a day
+        r = maths.htf_state(*_htf_bars(extra=extra))
+        assert r["bo"] is not None and r["dry"] == pytest.approx(flag, abs=0.01)
+    hit = maths.htf_state(*_early_bars(extra=(200.0, 203.0)))
+    assert hit["eb"] == 1 and hit["dry"] == maths.htf_state(*_early_bars())["dry"]
+
+
+def test_htf_circuit_close():
+    assert maths.circuit_close(100, 105, 105) and maths.circuit_close(100, 119.9, 119.9)
+    assert maths.circuit_close(212.3, 222.9, 222.9)          # 4.99%: the band rounded to a tick
+    assert not maths.circuit_close(100, 105, 106)            # not at the day's high
+    assert not maths.circuit_close(100, 107, 107)            # not a band
+    assert not maths.circuit_close(0, 5, 5)
+    assert maths.htf_state(*_htf_bars())["uc"] is None       # no breakout yet
+    c, h, lo, v = _htf_bars(extra=(219.0,))
+    assert maths.htf_state(c, h, lo, v)["uc"] == 0
+    c[-2] = h[-2] = lo[-2] = 205.0
+    c[-1] = h[-1] = lo[-1] = 215.25                          # +5.0% at the high
+    assert maths.htf_state(c, h, lo, v)["uc"] == 1
+
+
+def test_htf_radar_says_what_is_missing():
+    def miss(**k):
+        r = maths.htf_radar(*_htf_bars(**k))
+        return r and {x: r[x] for x in ("pole", "rest", "deep")}
+    assert miss() is None                                    # a real setup isn't on the radar
+    assert miss(pole=90) == {"pole": 10.0, "rest": 0, "deep": 0.0}
+    assert miss(flag_len=1) == {"pole": 0.0, "rest": 3, "deep": 0.0}
+    assert miss(flag_depth=28) == {"pole": 0.0, "rest": 0, "deep": 3.0}
+    assert miss(pole=70) is None and miss(flag_depth=35) is None and miss(flag_len=45) is None
+
+
 def test_htf_rejects_weak_poles_deep_flags_and_splits():
     assert maths.htf_state(*_htf_bars(pole=80)) is None    # pole under +100%
     assert maths.htf_state(*_htf_bars(flag_depth=30)) is None

@@ -356,6 +356,20 @@ HTF = {"minPole": 100.0, "poleSessions": 45, "maxFlag": 25.0, "flagMin": 4, "fla
 HTF_SESSIONS = 100       # bars htf_state needs: breakout look-back + flag + pole
 
 
+CIRCUITS = (5.0, 10.0, 20.0)      # NSE price bands, %
+
+
+def circuit_close(prev, close, high):
+    """Looks like an upper-circuit close: at the day's high with a gain of
+    5 / 10 / 20% (bands round down to a tick, hence the −0.35).  The files
+    don't carry each stock's band, so a plain +5% close at the high counts
+    too."""
+    if not prev or prev <= 0 or close < high * 0.9995:
+        return False
+    g = (close / prev - 1) * 100
+    return any(b - 0.35 <= g <= b + 0.02 for b in CIRCUITS)
+
+
 def _last_index(xs, x, i0, i1):
     """Last index of x in xs[i0:i1 + 1] — the pole starts where the run leaves
     its low, not at the first touch of a flat base."""
@@ -410,7 +424,9 @@ def htf_state(c, h, lo, v, R=HTF, _early=True):
       g    pole gain %          pw  pole length, sessions
       fd   flag depth %         fw  flag length, sessions (pivot → today)
       dist today's close vs the pivot, % (negative = still below it)
-      dry  flag ÷ pole average volume (< 0.7 = drying up)
+      dry  flag ÷ pole average volume (< 0.7 = drying up).  The flag ends the
+           session BEFORE the breakout (or the early trigger): the breakout's
+           own volume isn't part of it
       bo   sessions since the breakout, None while still in the flag
       et   early trigger: the high of a tight range late in the flag (the
            last innerDays sessions within innerAdr × ADR) — an earlier,
@@ -421,7 +437,12 @@ def htf_state(c, h, lo, v, R=HTF, _early=True):
            they still describe the early trigger that fired before it (the
            flag as it stood the session before the breakout).
       vx   volume on that breakout session (pivot or early) ÷ the flag's
-           average volume before it — the confirmation (≥ 1.5 = strong)
+           average volume before it.  Information only: on NSE more volume
+           did not mean a better breakout
+      uc   1 if that session closed at what looks like the upper circuit
+           (circuit_close): locked stocks trade little, so vx says nothing,
+           and the close usually couldn't be bought.  0 if not, None before
+           any breakout
 
     None if no setup, or a corporate-action jump lies inside it."""
     n = len(c)
@@ -437,15 +458,17 @@ def htf_state(c, h, lo, v, R=HTF, _early=True):
     def pack(P, p, pl, gain, depth, bo, early=(None, None, None)):
         if any(c[j - 1] > 0 and abs(c[j] / c[j - 1] - 1) > CORP_ACTION_JUMP for j in range(pl + 1, n)):
             return None
+        ev = t - bo if bo is not None else t - early[2] if early[2] is not None else None
         pv = [x for x in v[pl:p + 1] if x is not None]
-        fv = [x for x in v[p + 1:t + 1] if x is not None]
+        fv = [x for x in v[p + 1:t + 1 if ev is None else ev] if x is not None]
         dry = (sum(fv) / len(fv)) / (sum(pv) / len(pv)) if pv and fv and sum(pv) > 0 else None
         return {"p": round(P, 2), "g": round(gain, 1), "pw": p - pl, "fd": round(depth, 1),
                 "fw": t - p, "dist": round((c[t] / P - 1) * 100, 2),
                 "dry": None if dry is None else round(dry, 2), "bo": bo,
                 "et": None if early[0] is None else round(early[0], 2),
                 "es": None if early[1] is None else round(early[1], 2), "eb": early[2],
-                "vx": vx_at(t - bo) if bo is not None else vx_at(t - early[2]) if early[2] is not None else None}
+                "vx": vx_at(ev) if ev is not None else None,
+                "uc": int(circuit_close(c[ev - 1], c[ev], h[ev])) if ev is not None else None}
 
     # broke out within the last boDays sessions (the first close above the pivot)
     for k in range(R["boDays"]):
@@ -504,6 +527,45 @@ def htf_state(c, h, lo, v, R=HTF, _early=True):
     return pack(P, p, pl, gain, depth, None, early)
 
 
+RADAR = {"minPole": 80.0, "maxFlag": 30.0}
+
+
+def htf_radar(c, h, lo, v, R=HTF, W=RADAR):
+    """A forming or near-miss High Tight Flag; None if it isn't one, or if it
+    already is a setup (htf_state).  The pivot is the highest high of the last
+    41 sessions, as in htf_state; a pole ≥ +80% and a pullback ≤ 30%:
+
+      p, g, pw, fd, fw, dist   as htf_state
+      pole  % points of pole missing to +100 (0 = long enough)
+      rest  sessions of flag still missing (0 = rested long enough)
+      deep  flag depth over the 25% limit, % points (0 = fine)"""
+    n = len(c)
+    if n < 60 or htf_state(c, h, lo, v, R) is not None:
+        return None
+    t = n - 1
+    seg = h[t - R["flagMax"]:t + 1]
+    P = max(seg)
+    p = t - R["flagMax"] + seg.index(P)
+    if t - p > R["flagMax"] - 1:
+        return None                                    # the flag has aged out
+    ps = max(0, p - R["poleSessions"])
+    pl_v = min(lo[ps:p + 1])
+    pl = _last_index(lo, pl_v, ps, p)
+    if pl >= p or pl_v <= 0:
+        return None
+    gain, depth = (P / pl_v - 1) * 100, (1 - min(lo[p:t + 1]) / P) * 100
+    if gain < W["minPole"] or depth > W["maxFlag"]:
+        return None
+    if any(c[j - 1] > 0 and abs(c[j] / c[j - 1] - 1) > CORP_ACTION_JUMP for j in range(pl + 1, n)):
+        return None
+    miss = {"pole": round(max(0.0, R["minPole"] - gain), 1), "rest": max(0, R["flagMin"] - (t - p)),
+            "deep": round(max(0.0, depth - R["maxFlag"]), 1)}
+    if not any(miss.values()):
+        return None
+    return {"p": round(P, 2), "g": round(gain, 1), "pw": p - pl, "fd": round(depth, 1), "fw": t - p,
+            "dist": round((c[t] / P - 1) * 100, 2), **miss}
+
+
 def htf_dates(r, days):
     """Add the session dates to an htf_state result: bod = the pivot breakout
     close, ebd = the early-trigger close (days = the bars it was run on)."""
@@ -517,12 +579,20 @@ def htf_from_series(closes, highs, lows, volumes, since=None, vsince=None):
     """htf_state on {date: value} series: the last HTF_SESSIONS sessions on or
     after `since`; a missing high / low falls back to the close; volume before
     `vsince` (a new listing's first sessions) is left out."""
+    days, bars = _htf_bars(closes, highs, lows, volumes, since, vsince)
+    return htf_dates(htf_state(*bars), days)
+
+
+def htf_radar_from_series(closes, highs, lows, volumes, since=None, vsince=None):
+    """htf_radar on {date: value} series (the bars htf_from_series uses)."""
+    return htf_radar(*_htf_bars(closes, highs, lows, volumes, since, vsince)[1])
+
+
+def _htf_bars(closes, highs, lows, volumes, since, vsince):
     days = [d for d in sorted(closes) if since is None or d >= since][-HTF_SESSIONS:]
-    c = [closes[d] for d in days]
-    return htf_dates(htf_state(c, [highs.get(d, closes[d]) for d in days],
-                               [lows.get(d, closes[d]) for d in days],
-                               [volumes.get(d) if vsince is None or d >= vsince else None
-                                for d in days]), days)
+    return days, ([closes[d] for d in days], [highs.get(d, closes[d]) for d in days],
+                  [lows.get(d, closes[d]) for d in days],
+                  [volumes.get(d) if vsince is None or d >= vsince else None for d in days])
 
 
 def untraded_sessions(closes, volumes, window):
