@@ -1,9 +1,4 @@
 symbol,date,purpose
-BCSSL,2026-11-23,Results
-DALBHARAT,2026-11-23,Buyback
-HDBFS,2026-11-23,Board meeting
-SFCTECH,2026-11-23,Results
-VCL,2026-11-23,Fund raising
 HEADSUP,2026-11-24,Results
 LEXUS,2026-11-24,Results
 MKJEWELS,2026-11-24,Results
@@ -37,6 +32,7 @@ SADHNANIQ,2026-11-30,Board meeting
 UNITEDPOLY,2026-11-30,Fund raising
 COMSYN,2026-12-01,Board meeting
 DOLLEX,2026-12-01,Fund raising
+LEEL,2026-12-01,Board meeting
 MANCREDIT,2026-12-01,Fund raising
 POONAWALLA,2026-12-01,Fund raising
 RUBFILA,2026-12-01,Board meeting
@@ -51,7 +47,12 @@ JKSHAH,2026-12-03,Results
 MELSTAR,2026-12-03,Fund raising
 MUTHOOTCAP,2026-12-03,Board meeting
 PANAMAPET,2026-12-03,Buyback
+VIPIND,2026-12-03,Fund raising
+AQYLON,2026-12-04,Board meeting
+DSSL,2026-12-04,Board meeting
+INDIGOPNTS,2026-12-04,Buyback
 IREDA,2026-12-04,Fund raising
 LATTEYS,2026-12-05,Results
 RNBDENIMS,2026-12-05,Results
 STEAMHOUSE,2026-12-05,Board meeting
+HILTON,2026-12-07,Fund raising
