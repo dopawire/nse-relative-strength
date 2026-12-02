@@ -156,11 +156,18 @@ def check_classification():
     return issues
 
 
+# reminders: reported as WARN, never fail the audit (a failed audit stops the
+# cron and the GitHub fallback from publishing)
+WARN_ONLY = {"holiday_calendar"}
+
+
 def check_holiday_calendar(today=None):
     """From December on, nse_holidays.csv must already hold next year's
     holidays — otherwise every January holiday reads as a stale build (hourly
     rebuilds + alerts).  refresh_classification.py syncs them from NSE once
-    published; add them by hand if NSE is late."""
+    published; add them by hand if NSE is late.  A warning only (WARN_ONLY):
+    NSE usually publishes the list mid-December, so it must not block the
+    build or the publish."""
     today = today or dt.datetime.now(rs.IST).date()
     nxt = str(today.year + 1)
     if today.month == 12 and not any(d.startswith(nxt) for d in load_holidays()):
@@ -223,12 +230,12 @@ def main():
     except Exception:
         report["reconciliation"] = ["rs_data.json unreadable"]
 
-    failed = sum(1 for v in report.values() if v)
+    failed = sum(1 for k, v in report.items() if v and k not in WARN_ONLY)
     if as_json:
         print(json.dumps({"ok": failed == 0, "checks": report}, indent=1))
     else:
         for name, issues in report.items():
-            status = "FAIL" if issues else "PASS"
+            status = ("WARN" if name in WARN_ONLY else "FAIL") if issues else "PASS"
             print(f"[{status}] {name}")
             for msg in issues:
                 print(f"       - {msg}")

@@ -81,3 +81,28 @@ def test_classification_check_flags_retired_scheme_and_spelling(tmp_path, monkey
     assert any("OLD" in i and "retired" in i for i in issues)
     assert any("CASE" in i and "Port & Port services" in i for i in issues)
     assert not any(i.startswith("OK:") for i in issues)
+
+
+
+def test_holiday_calendar_is_a_warning_only(tmp_path, monkeypatch, capsys):
+    """A missing next-year holiday list must not fail the audit (it would
+    stop the daily publish every December until NSE releases the list)."""
+    import pytest
+    cache = tmp_path / "price.json"
+    cache.write_text(json.dumps({"__BENCH__": {"2026-12-01": 1.0}}))
+    monkeypatch.setattr(build_rs, "PRICE_CACHE", str(cache))
+    monkeypatch.setattr(build_rs, "read_universe", lambda: [])
+    for name in ("check_caches", "check_freshness", "check_classification",
+                 "check_data_covers_latest_session"):
+        monkeypatch.setattr(audit_data, name, lambda: [])
+    for name in ("check_benchmark_calendar", "check_flat_days"):
+        monkeypatch.setattr(audit_data, name, lambda c, s: [])
+    monkeypatch.setattr(audit_data, "check_reconciliation", lambda d: [])
+    monkeypatch.setattr(audit_data, "check_holiday_calendar",
+                        lambda: ["nse_holidays.csv has no 2027 holidays yet"])
+    monkeypatch.setattr(audit_data.sys, "argv", ["audit_data.py"])
+    with pytest.raises(SystemExit) as e:
+        audit_data.main()
+    out = capsys.readouterr().out
+    assert e.value.code == 0
+    assert "[WARN] holiday_calendar" in out and "ALL CHECKS PASSED" in out
