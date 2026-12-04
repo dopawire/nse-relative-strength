@@ -426,3 +426,53 @@ def test_htf_dates_name_the_sessions():
     assert r["bo"] == 0 and r["bod"] == ds[-1]
     assert r["eb"] == 2 and r["ebd"] == ds[-3]                  # the early close, two sessions earlier
     assert r["es"] / r["et"] == pytest.approx(189.0 * 0.98 / (191.0 * 1.02))
+
+
+def _fb_bars():
+    """30 flat bars, a +30% advance, then a 20-bar base under a flat top at
+    ~130.65 (touched three more times) with rising lows."""
+    c = [100.0] * 30 + [100.0 + i for i in range(1, 31)]
+    c += [127, 129, 126, 124, 123, 125, 127, 129.5, 128, 126, 125.5, 126.5, 127.5, 128.5, 129,
+          128, 128.5, 129.2, 129, 129.4]
+    h, lo = [x * 1.005 for x in c], [x * 0.995 for x in c]
+    h[60], h[67], h[77] = 130.5, 130.4, 130.3
+    return c, h, lo
+
+
+def test_flat_base_listed_only_before_the_breakout():
+    c, h, lo = _fb_bars()
+    r = maths.flat_base(c, h, lo)
+    assert r["p"] == pytest.approx(130.65) and -6 < r["dist"] < 0       # coiled just under the line
+    assert r["tch"] >= 2 and r["dp"] < 15 and r["adv"] >= 20 and r["ma"] < r["p"] and r["stop"] < r["p"]
+    assert r["cv"] is None                                                 # no volumes given
+    assert maths.flat_base(c + [134.0], h + [134.5], lo + [129.0]) is None  # closed above: no longer a setup
+    # nor the sessions after it, while the breakout day's high would make a "new line"
+    assert maths.flat_base(c + [134.0, 132.0], h + [134.5, 134.0], lo + [129.0, 131.0]) is None
+    v = [1000.0] * (len(c) - 5) + [500.0] * 5
+    assert maths.flat_base(c, h, lo, v=v)["cv"] == 0.5                     # a quiet coil
+
+
+def test_flat_base_needs_advance_depth_and_rising_lows():
+    c, h, lo = _fb_bars()
+    flat = [130.0] * 60 + c[60:]                                  # no advance into the base
+    assert maths.flat_base(flat, [x * 1.005 for x in flat[:60]] + h[60:], [x * 0.995 for x in flat[:60]] + lo[60:]) is None
+    deep = lo[:]
+    deep[66] = 108.0                                              # a 17% shakeout: too deep
+    assert maths.flat_base(c, h, deep) is None
+    sag = c[:60] + [x - 0.6 * i for i, x in enumerate(c[60:])]  # lower lows, falling into the base
+    assert maths.flat_base(sag, h, [x * 0.995 for x in sag]) is None
+
+
+def test_weekly_bars_and_flat_base_from_series():
+    days = ["2026-11-23", "2026-11-24", "2026-11-27", "2026-11-30", "2026-12-01"]
+    cl = dict(zip(days, [10.0, 11.0, 12.0, 13.0, 12.5]))
+    hi = {"2026-11-24": 11.5, "2026-11-30": 14.0}
+    ends, c, h, lo, v = maths.weekly_bars(cl, hi, {"2026-11-23": 9.5},
+                                          volumes={d: 10.0 for d in days if d != "2026-11-24"})
+    assert ends == ["2026-11-27", "2026-12-01"] and c == [12.0, 12.5]
+    assert h == [12.0, 14.0] and lo == [9.5, 12.5] and v == [None, 20.0]   # a session without volume
+    c0, h0, l0 = _fb_bars()
+    ds = [(dt.date(2026, 1, 1) + dt.timedelta(days=i)).isoformat() for i in range(len(c0))]
+    r = maths.flat_base_from_series(dict(zip(ds, c0)), dict(zip(ds, h0)), dict(zip(ds, l0)),
+                                    dict(zip(ds, [100.0] * len(ds))))
+    assert r["p"] == pytest.approx(130.65) and r["cv"] == 1.0

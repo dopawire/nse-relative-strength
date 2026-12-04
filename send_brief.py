@@ -139,6 +139,12 @@ def compose(data, watch=None, save=True):
     if near:
         lines += ["", "<b>HTF radar</b> (not setups yet — pole done, resting): "
                   + e(", ".join(f"{x['s']} (+{ms[x['s']]['htr']['g']:.0f}%)" for x in near))]
+    fbw = [s for s in d.get("fb_weekly") or [] if (ms.get(s) or {}).get("fbw")][:3]
+    if fbw:
+        lines += ["", f"<b>Flat-top bases, weekly — coiled under the line</b> ({len(d['fb_weekly'])}) — closest 3:"]
+        for s in fbw:
+            x = ms[s]["fbw"]
+            lines.append(row(s) + e(f" · buy-stop {x['p']:g} ({-x['dist']:.1f}% away), stop {x['stop']:g}, base {x['n']} wk"))
     if reg["level"] == "off":
         lines.append("<i>Risk-off: breakouts have only matched NIFTY on such days — be very selective.</i>")
 

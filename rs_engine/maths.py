@@ -595,6 +595,135 @@ def _htf_bars(closes, highs, lows, volumes, since, vsince):
                   [volumes.get(d) if vsince is None or d >= vsince else None for d in days])
 
 
+# Flat-top bases over a rising 20-bar SMA (daily and weekly): after an
+# advance, the highs keep stalling at one level (the line) while the lows
+# rise and the moving average catches up underneath; the trade is a buy-stop
+# at the line.  NSE test and its figures: decide.FB_RULES.
+#   tol       a touch = a swing high within tol% of the line
+#   poke      a wick or two may poke above it by up to poke% (closes never)
+#   minBase   bars from the first touch; maxBase bars looked back
+#   minTouch  swing highs at the line, the first and last ≥ gap bars apart
+#   maxDepth  deepest low of the base, % below the line
+#   minAdv    the line ≥ minAdv% above the lowest low of the advBars before it
+#   coil      the last bars before the breakout: closes within coilBand% under
+#             the line and on / above the SMA; the SMA within maPull% of the
+#             line and higher than maRise bars earlier
+#   hl        the lows in the last third of the base above the earlier ones
+#   cv        (output) average volume of the coil ÷ the rest of the base's
+# Listed only while coiled under the line (the line is the buy-stop): a stock
+# that has already closed above it is no longer a setup.
+FB_DAILY = {"ma": 20, "minBase": 15, "maxBase": 65, "tol": 3.0, "poke": 5.0, "sw": 2,
+            "minTouch": 2, "gap": 8, "maxDepth": 15.0, "minAdv": 20.0, "advBars": 60,
+            "coil": 5, "coilBand": 6.0, "maPull": 8.0, "maRise": 5}
+FB_WEEKLY = {"ma": 20, "minBase": 8, "maxBase": 45, "tol": 4.0, "poke": 8.0, "sw": 1,
+             "minTouch": 2, "gap": 4, "maxDepth": 35.0, "minAdv": 30.0, "advBars": 26,
+             "coil": 3, "coilBand": 10.0, "maPull": 15.0, "maRise": 4}
+FB_SESSIONS = 200          # daily bars flat_base looks at
+FB_WEEKLY_SESSIONS = 520   # daily bars the weekly bars are built from (~2 years)
+
+
+def _sma(c, n, i):
+    return sum(c[i - n + 1:i + 1]) / n if i >= n - 1 else None
+
+
+def _flat_base_at(c, h, lo, P, t):
+    """The base in bars [p, t-1] that bar t is judged against, or None."""
+    i0 = max(1, t - P["maxBase"])
+    if t - i0 < P["minBase"]:
+        return None
+    tol, w = P["tol"] / 100, P["sw"]
+    swings = [i for i in range(i0, t) if h[i] >= max(h[max(i0, i - w):min(t, i + w + 1)])]
+    # the line: the highest swing high the base's closes never beat, touched
+    # again later (a wick or two above it is allowed)
+    for line in sorted({h[i] for i in swings}, reverse=True):
+        p = next(i for i in range(i0, t) if h[i] >= line * (1 - tol))
+        if t - p < P["minBase"] or max(c[p:t]) > line:
+            continue
+        pokes = [h[i] for i in range(p, t) if h[i] > line]
+        if len(pokes) > 2 or (pokes and max(pokes) > line * (1 + P["poke"] / 100)):
+            continue
+        tops = [i for i in swings if i >= p and h[i] >= line * (1 - tol)]
+        if len(tops) < P["minTouch"] or tops[-1] - tops[0] < P["gap"]:
+            continue
+        if max(i for i in swings if h[i] == line) >= t - P["coil"]:
+            continue                          # a line set inside the coil (e.g. a breakout day) isn't one
+        break
+    else:
+        return None
+    n = t - p
+    depth = (1 - min(lo[p:t]) / line) * 100
+    pre = lo[max(0, p - P["advBars"]):p + 1]
+    if depth > P["maxDepth"] or len(pre) < 10 or (line / min(pre) - 1) * 100 < P["minAdv"]:
+        return None
+    ma1, ma0 = _sma(c, P["ma"], t - 1), _sma(c, P["ma"], t - 1 - P["maRise"])
+    if ma1 is None or ma0 is None or not ma1 > ma0 or ma1 < line * (1 - P["maPull"] / 100):
+        return None
+    k = P["coil"]
+    if min(c[t - k:t]) < line * (1 - P["coilBand"] / 100) \
+            or any(c[j] < 0.99 * _sma(c, P["ma"], j) for j in range(t - k, t)):
+        return None
+    cut = p + (2 * n) // 3
+    if not min(lo[cut:t]) > min(lo[p:cut]):
+        return None
+    return {"p": round(line, 2), "n": n, "tch": len(tops), "dp": round(depth, 1),
+            "adv": round((line / min(pre) - 1) * 100), "ma": round(ma1, 2),
+            "stop": round(min(lo[t - k:t]), 2)}
+
+
+def flat_base(c, h, lo, P=FB_DAILY, v=None):
+    """A flat-top base the last bar is coiled under (its close at or below the
+    line), or None — including once a close has gone above the line.  dist =
+    last close vs the line, % (≤ 0); stop = the low of the coil; cv = coil
+    volume ÷ the rest of the base's (v = volumes, None = unknown)."""
+    t = len(c) - 1
+    if t < P["ma"] + P["minBase"] + 2:
+        return None
+    b = _flat_base_at(c + [c[t]], h + [h[t]], lo + [lo[t]], P, t + 1)
+    if not b or c[t] > b["p"]:
+        return None
+    b["ma"] = round(_sma(c, P["ma"], t), 2)
+    b["dist"] = round((c[t] / b["p"] - 1) * 100, 2)
+    b["cv"] = None
+    if v is not None:
+        k, p0 = P["coil"], t + 1 - b["n"]
+        vc = [x for x in v[t - k + 1:t + 1] if x]
+        vb = [x for x in v[p0:t - k + 1] if x]
+        if len(vc) == k and len(vb) >= 3:
+            b["cv"] = round(sum(vc) / k / (sum(vb) / len(vb)), 2)
+    return b
+
+
+def weekly_bars(closes, highs, lows, since=None, sessions=FB_WEEKLY_SESSIONS, volumes=None):
+    """Weekly close / high / low / volume lists (oldest first) from the last
+    `sessions` daily bars on or after `since`; the running week ends at the
+    latest close (TradingView's weekly bar).  A missing high / low falls back
+    to the close; a week's volume is None if any of its sessions lacks one."""
+    days = [d for d in sorted(closes) if since is None or d >= since][-sessions:]
+    vol = volumes or {}
+    c, h, lo, vs, ends, last = [], [], [], [], [], None
+    for d in days:
+        x = closes[d]
+        hi, lw, vv = max(highs.get(d, x), x), min(lows.get(d, x), x), vol.get(d)
+        if week_key(d) != last:
+            c.append(x), h.append(hi), lo.append(lw), vs.append(vv), ends.append(d)
+            last = week_key(d)
+        else:
+            c[-1], h[-1], lo[-1], ends[-1] = x, max(h[-1], hi), min(lo[-1], lw), d
+            vs[-1] = vs[-1] + vv if vs[-1] is not None and vv is not None else None
+    return ends, c, h, lo, vs
+
+
+def flat_base_from_series(closes, highs, lows, volumes=None, since=None, weekly=False):
+    """flat_base on {date: value} series, daily or weekly bars."""
+    if weekly:
+        _, c, h, lo, v = weekly_bars(closes, highs, lows, since, volumes=volumes)
+        return flat_base(c, h, lo, FB_WEEKLY, v if volumes is not None else None)
+    days = [d for d in sorted(closes) if since is None or d >= since][-FB_SESSIONS:]
+    return flat_base([closes[d] for d in days], [max(highs.get(d, closes[d]), closes[d]) for d in days],
+                     [min(lows.get(d, closes[d]), closes[d]) for d in days], FB_DAILY,
+                     [(volumes or {}).get(d) for d in days] if volumes is not None else None)
+
+
 def untraded_sessions(closes, volumes, window):
     """Sessions of `window` (market sessions) on or after the stock's first
     bar on which it didn't trade (no volume)."""

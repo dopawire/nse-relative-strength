@@ -51,6 +51,8 @@ class MemberOut(BaseModel):
     wk: dict | None = None    # weekly 10-SMA trend: {s: SMA, d: % vs it, u: rising, n: weeks above}
     htf: dict | None = None   # High Tight Flag (maths.htf_state)
     htr: dict | None = None   # forming / near-miss HTF (maths.htf_radar)
+    fbd: dict | None = None   # flat-top base, daily bars (maths.flat_base)
+    fbw: dict | None = None   # flat-top base, weekly bars
 
 
 class GroupOut(BaseModel):

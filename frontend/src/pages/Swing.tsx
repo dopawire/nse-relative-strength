@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { useAllLevels, useDecide, useTrack } from '../api/client';
-import type { HtfInfo } from '../api/types';
+import type { FlatBaseInfo, HtfInfo } from '../api/types';
 import { CAP_LABEL, fmtDate, fmtDay, fmtPrice, pctTxt, sgn, shortName } from '../lib/format';
 import { stockIndex, type Stock } from '../lib/market';
 import { REGIME, TAG_TIP, TAG_TONE, TAG_WORD } from '../lib/decide';
@@ -54,6 +54,8 @@ export function Swing() {
   const pick = (syms: string[] | undefined) => (syms ?? []).map(s => byS.get(s)).filter((m): m is Stock => !!m);
   const breakouts = pick(D.breakouts), pullbacks = pick(D.pullbacks), extended = pick(D.extended);
   const ipos = pick(D.ipos), weekly = pick(D.weekly), htfs = pick(D.htf);
+  const fbDaily = pick(D.fb_daily), fbWeekly = pick(D.fb_weekly);
+  const FR = D.fb_rules;
   const inBrk = new Set(D.breakouts.slice(0, 25)), inIpo = new Set((D.ipos ?? []).slice(0, 15));
   const ind = Object.fromEntries(D.industries.map(r => [r.name, r]));
   const leadInd = D.lead_ind.map(n => ind[n]).filter(Boolean);
@@ -136,10 +138,32 @@ export function Swing() {
     { h: 'vs high', r: true, cell: m => <Tone v={rx(m).dist} /> },
     { h: 'What’s missing', cell: m => (missOf.get(m.s) ?? []).map(k => <div key={k}>{missText(m, k)}</div>) }];
 
+  // flat-top bases: the line the highs keep stalling at, the rising 20 SMA under it
+  const fbCols = (key: 'fbd' | 'fbw', bar: string): Col[] => {
+    const x = (m: Stock) => m[key] as FlatBaseInfo;
+    const plural = (n: number) => `${n} ${bar}${n === 1 ? '' : 's'}`;
+    return [cNum, cStock(), cPriceTv, cRS,
+      { h: 'Line', tip: 'the resistance the highs keep stalling at — a close above it is the breakout (set the alert here)', r: true,
+        cell: m => <>{fmtPrice(x(m).p)}<span className="sub2">{x(m).tch} touches</span></> },
+      { h: 'vs line', tip: 'the last close under the line — the buy-stop is a move up through it (completed sessions only)', r: true,
+        cell: m => <>{(-x(m).dist).toFixed(1)}% below<span className="sub2">buy-stop {fmtPrice(x(m).p)}</span></> },
+      { h: 'Base', tip: `${bar}s since the first touch of the line · deepest low of the base below the line`, r: true,
+        cell: m => <>{plural(x(m).n)}<span className="sub2">−{x(m).dp.toFixed(0)}% deep</span></> },
+      { h: '20 SMA', tip: `the 20-${bar} simple moving average, rising · how far under the line it is`, r: true,
+        cell: m => <>{fmtPrice(x(m).ma)}<span className="sub2">{((1 - x(m).ma / x(m).p) * 100).toFixed(1)}% under the line</span></> },
+      { h: 'Stop', tip: `the low of the last ${key === 'fbw' ? 3 : 5} ${bar}s (the coil) · risk from a fill at the line`, r: true,
+        cell: m => <>{fmtPrice(x(m).stop)}<span className="sub2">{((1 - x(m).stop / x(m).p) * 100).toFixed(0)}% risk</span></> },
+      { h: 'Coil vol', tip: `average volume of the coil ÷ the rest of the base — under ${FR?.quiet ?? 0.6}× (very quiet) did worse in the test`, r: true,
+        cell: m => (x(m).cv == null ? '—' : <span className={x(m).cv! < (FR?.quiet ?? 0.6) ? 'neg' : ''}>{x(m).cv!.toFixed(2)}×</span>) },
+      { h: 'Setup', cell: m => tags(m, inBrk.has(m.s) && <span className="tag outline" title="also in today's breakout watch (top 25)">Breakout watch</span>) }];
+  };
+
   const sections = [
     { name: 'Breakout watch', syms: D.breakouts }, { name: 'Pullbacks in leaders', syms: D.pullbacks },
     { name: 'IPO bases', syms: D.ipos ?? [] }, { name: 'Weekly trend above 10W SMA', syms: D.weekly ?? [] },
     { name: 'High tight flags', syms: D.htf ?? [] },
+    { name: 'Flat-top bases daily', syms: D.fb_daily ?? [] },
+    { name: 'Flat-top bases weekly', syms: D.fb_weekly ?? [] },
   ];
   const anyList = sections.some(s => s.syms.length);
   const Title = ({ n, children }: { n: number; children: ReactNode }) => <><span className="sec-num">{n}</span>{children}</>;
@@ -161,12 +185,13 @@ export function Swing() {
         </div>
       </div>
     </section>
-    <div className="tiles" style={{ marginTop: 18 }}>
+    <div className="tiles six" style={{ marginTop: 18 }}>
       {([['list-breakouts', 'Breakout watch', breakouts.length, 'leaders near highs', 'var(--sc-1)'],
          ['list-pullbacks', 'Pullbacks', pullbacks.length, 'lower-risk entries', 'var(--sc-3)'],
          ['list-ipos', 'IPO bases', ipos.length, 'new listings basing', 'var(--sc-4)'],
          ['list-weekly', 'Weekly trend', weekly.length, 'above a rising 10W SMA', 'var(--sc-5)'],
-         ['list-htf', 'High tight flags', htfs.length, '+100% pole, tight flag', 'var(--sc-2)']] as const).map(([id, label, n, sub, c]) =>
+         ['list-htf', 'High tight flags', htfs.length, '+100% pole, tight flag', 'var(--sc-2)'],
+         ['list-fb-daily', 'Flat-top bases', `${fbDaily.length} · ${fbWeekly.length}`, 'daily · weekly', 'var(--sc-6)']] as const).map(([id, label, n, sub, c]) =>
         <a key={id} className="tile" href={`#${id}`} onClick={e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
           <span className="tl"><span className="tsw" style={{ background: c }} />{label}</span>
           <div className="tv">{n}</div><div className="ts">{sub}</div>
@@ -230,6 +255,24 @@ export function Swing() {
         <p className="note-box"><b>Not setups.</b> Liquid stocks with a pole of +80% or more that still lack something, then complete flags that trade too little for the list.
           They move up by themselves when the missing part is there; until then there is no entry. Not backtested and not in the track record.</p>
         <SetupTable list={radar} max={20} cols={radarCols} testid="tbl-radar" empty="Nothing is forming: no liquid stock has run 80% and is holding near its high." />
+      </Card>
+      <Card id="list-fb-daily" title={<Title n={9}>Flat-top bases — daily</Title>} count={`${fbDaily.length} stocks`}
+        tools={<TvButtons syms={D.fb_daily ?? []} shown={20} file={`swing_flat_bases_daily_${D.asof}.txt`} testid="tv-fbd" />} flush>
+        <p className="note-box"><b>Before the breakout:</b> after a rise of {FR?.daily.minAdv ?? 20}% or more, the highs keep stalling at one level (the line, touched at least twice) for {FR?.daily.minBase ?? 15}–{FR?.daily.maxBase ?? 65} sessions,
+          no more than {FR?.daily.maxDepth ?? 15}% deep, with rising lows, while the rising 20-day SMA catches up under the price; the last {FR?.daily.coil ?? 5} closes within {FR?.daily.coilBand ?? 6}% under the line.
+          RS ≥ {FR?.minRS ?? 80}, ≥ ₹{S.minTurnoverCr} cr/day; closest to the line first. The trade: a buy-stop at the line, stop at the coil low. A stock drops off once it closes above the line.
+          <b> NSE test of that trade, Nov 2024 – Dec 2026:</b> 892 fills lost 0.15× the risk per trade (35% winners, 53% stopped), RS ≥ 80 ones 0.11×; no base feature fixed it.
+          <b>No edge on the daily chart</b> — use it as a watchlist for your own chart reading.</p>
+        <SetupTable list={fbDaily} max={20} cols={fbCols('fbd', 'session')} testid="tbl-fb-daily" empty="No RS leader is coiled under a flat top on the daily chart right now." />
+      </Card>
+      <Card id="list-fb-weekly" title={<Title n={10}>Flat-top bases — weekly</Title>} count={`${fbWeekly.length} stocks`}
+        tools={<TvButtons syms={D.fb_weekly ?? []} shown={20} file={`swing_flat_bases_weekly_${D.asof}.txt`} testid="tv-fbw" />} flush>
+        <p className="note-box"><b>Before the breakout, weekly bars</b> (this week's bar closes at the latest price): a rise of {FR?.weekly.minAdv ?? 30}%+, a line touched at least twice over {FR?.weekly.minBase ?? 8}–{FR?.weekly.maxBase ?? 45} weeks,
+          up to {FR?.weekly.maxDepth ?? 35}% deep, rising lows, a rising 20-week SMA within {FR?.weekly.maPull ?? 15}% of the line and the last {FR?.weekly.coil ?? 3} weekly closes within {FR?.weekly.coilBand ?? 10}% under it.
+          Buy-stop at the line, stop at the coil low. <b>NSE test, Oct 2025 – Nov 2026</b> (the history allows only this much): RS ≥ 80 fills made +0.15× the risk per trade (43% winners) and +5.0% vs NIFTY 500 after 13 weeks (median +2.4%) —
+          positive in both halves, but only 132 trades; RS under 80 lost money. <b>How winners moved:</b> most came back to the line within a few weeks and often closed under it
+          before going — don't sell that dip, the coil low is the stop; they took a median 7 weeks to make 2× the risk. A very quiet coil (volume under {FR?.quiet ?? 0.6}× the base's) did worse and ranks last.</p>
+        <SetupTable list={fbWeekly} max={20} cols={fbCols('fbw', 'week')} testid="tbl-fb-weekly" empty="No RS leader is coiled under a flat top on the weekly chart right now." />
       </Card>
       {extended.length > 0 && <Card title="Don't chase — extended leaders" sub={`Up > 20% in a week or > ${S.maxMonth}% in a month: wait for a base or a pullback.`}>
         {extended.map(m => <span key={m.s} className="nowrap" style={{ marginRight: 10 }}><StockLink sym={m.s} name={m.n} /><span className="muted" style={{ fontSize: 12 }}>{sgn(m.w1, 0)} 1W</span></span>)}

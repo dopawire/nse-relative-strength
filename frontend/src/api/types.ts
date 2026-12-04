@@ -27,6 +27,13 @@ export interface HtfRadarInfo {
   p: number; g: number; pw: number; fd: number; fw: number; dist: number; pole: number; rest: number; deep: number;
 }
 
+// flat-top base coiled under its line (maths.flat_base): p = the line (the
+// buy-stop), dist = last close vs it (%), cv = coil volume ÷ the base's
+export interface FlatBaseInfo {
+  p: number; n: number; tch: number; dp: number; adv: number; ma: number; stop: number;
+  dist: number; cv?: number | null;
+}
+
 export interface Member {
   n: string; s: string; r: number[]; p: number; e: number[]; b: number;
   d?: number | null; l?: number | null; h: number | null; a: number | null; nw?: number | null;
@@ -34,6 +41,7 @@ export interface Member {
   cap?: string | null; tv?: number | null; rr?: number | null; vr?: number | null; vd?: number | null;
   tt?: number | null; dl?: number | null; dla?: number | null; ev?: string | null;
   ipo?: IpoInfo | null; wk?: WeeklyInfo | null; htf?: HtfInfo | null; htr?: HtfRadarInfo | null;
+  fbd?: FlatBaseInfo | null; fbw?: FlatBaseInfo | null;
 }
 
 export interface Group { id: number; name: string; n: number; pct: number; dp?: number | null; r: number[]; members: Member[] }
@@ -69,6 +77,8 @@ export interface Decide {
   lead_ind: string[]; hot: string[];
   breakouts: string[]; pullbacks: string[]; extended: string[]; ipos: string[]; weekly: string[]; htf: string[];
   htf_radar?: { s: string; miss: string[] }[];
+  fb_daily?: string[]; fb_weekly?: string[];
+  fb_rules?: { minRS: number; quiet: number; daily: Record<string, number>; weekly: Record<string, number> };
   rules: Record<string, number | number[]>;
   ipo_rules: Record<string, number>; weekly_rules: Record<string, number>;
   htf_rules: Record<string, number | number[]>;

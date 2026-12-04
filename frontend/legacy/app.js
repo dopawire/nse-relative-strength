@@ -1382,6 +1382,34 @@
         <td class="tnum">${m.tv == null ? '—' : m.tv < 10 ? m.tv.toFixed(1) : m.tv.toFixed(0)}</td>
         <td>${(missOf.get(m.s) || []).map(k => utils.esc(missText(m, k))).join('<br>')}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="dc-empty">Nothing is forming: no liquid stock has run 80% and is holding near its high.</div>';
+    // flat-top bases: the line the highs keep stalling at, the rising 20 SMA under it
+    const fbDaily = pick(D.fb_daily || []), fbWeekly = pick(D.fb_weekly || []);
+    const FR = { minRS: 80, quiet: 0.6, daily: {}, weekly: {}, ...(D.fb_rules || {}) };
+    const FD = { minAdv: 20, minBase: 15, maxBase: 65, maxDepth: 15, coil: 5, coilBand: 6, ...FR.daily };
+    const FW = { minAdv: 30, minBase: 8, maxBase: 45, maxDepth: 35, coil: 3, coilBand: 10, maPull: 15, ...FR.weekly };
+    const fbTable = (list, key, bar, empty) => list.length ? `<div class="scan-table-wrap"><table class="scan-table dc-table">
+      <thead><tr><th>#</th><th>Stock</th><th>Industry</th><th>Price</th><th title="RS rating 1-99 vs all stocks">RS</th>
+        <th title="the resistance the highs keep stalling at — a close above it is the breakout (set the alert here)">Line</th>
+        <th title="the last close under the line — the buy-stop is a move up through it (completed sessions only)">vs line</th>
+        <th title="${bar}s since the first touch of the line · deepest low of the base below the line">Base</th>
+        <th title="the 20-${bar} simple moving average, rising · how far under the line it is">20 SMA</th>
+        <th title="the low of the last ${key === 'fbw' ? 3 : 5} ${bar}s (the coil) · risk from a fill at the line">Stop</th>
+        <th title="average volume of the coil ÷ the rest of the base — under ${FR.quiet}× (very quiet) did worse in the test">Coil vol</th>
+        <th title="average daily traded value, 20 sessions">₹ cr/day</th><th>Setup</th></tr></thead>
+      <tbody>${list.slice(0, 20).map((m, i) => { const x = m[key]; return `<tr class="dc-tr" data-sym="${utils.esc(m.s)}">
+        <td class="tnum">${i + 1}</td>
+        <td class="dc-nm">${utils.esc(m.n.replace(/\s+(Limited|Ltd\.?)$/i, ''))}<span class="msym">${utils.esc(m.s)} · ${utils.esc((CAP_LABEL[m.cap] || '').replace(' cap', ''))}${evBadge(m.ev)}</span></td>
+        <td class="dc-ind">${inLead(m) ? '<span class="dc-hot" title="in a leading industry / sector">●</span>' : ''}${utils.esc(m.industry || '')}</td>
+        <td class="tnum">${utils.fmtPrice(m.l)}</td><td class="tnum"><b>${m.rr ?? '—'}</b></td>
+        <td class="tnum">${utils.fmtPrice(x.p)}<span class="dc-sub2">${x.tch} touches</span></td>
+        <td class="tnum">${(-x.dist).toFixed(1)}% below<span class="dc-sub2">buy-stop ${utils.fmtPrice(x.p)}</span></td>
+        <td class="tnum">${x.n} ${bar}${x.n === 1 ? '' : 's'}<span class="dc-sub2">−${x.dp.toFixed(0)}% deep</span></td>
+        <td class="tnum">${utils.fmtPrice(x.ma)}<span class="dc-sub2">${((1 - x.ma / x.p) * 100).toFixed(1)}% under the line</span></td>
+        <td class="tnum">${utils.fmtPrice(x.stop)}<span class="dc-sub2">${((1 - x.stop / x.p) * 100).toFixed(0)}% risk</span></td>
+        <td class="tnum">${x.cv == null ? '—' : `<span class="${x.cv < FR.quiet ? 'neg' : ''}">${x.cv.toFixed(2)}×</span>`}</td>
+        <td class="tnum">${m.tv == null ? '—' : m.tv.toFixed(0)}</td>
+        <td>${inBrk.has(m.s) ? '<span class="dc-tag t-brk" title="also in today\'s breakout watch (top 25)">Breakout watch</span>' : ''}${tagCell(m)}</td></tr>`; }).join('')}</tbody></table></div>`
+      : `<div class="dc-empty">${empty}</div>`;
     const checks = reg.checks.map(c => `<li class="${c.ok === null ? 'na' : c.ok ? 'ok' : 'no'}">
         <span class="dc-ck">${c.ok === null ? '–' : c.ok ? '✓' : '✗'}</span>${c.t}<span class="dc-cv">${utils.esc(c.v)}</span></li>`).join('');
     const indRows = leadInd.map(r => `<div class="dc-ind-row"><b>${utils.esc(r.name)}</b>
@@ -1397,6 +1425,8 @@
       wk: { name: 'Weekly trend above 10W SMA', file: 'weekly_10w', list: weekly },
       htf: { name: 'High tight flags', file: 'high_tight_flags', list: htfs },
       radar: { name: 'HTF radar', file: 'htf_radar', list: radar, solo: true },   // not setups: left out of "all lists"
+      fbd: { name: 'Flat-top bases daily', file: 'flat_bases_daily', list: fbDaily },
+      fbw: { name: 'Flat-top bases weekly', file: 'flat_bases_weekly', list: fbWeekly },
     };
     const tvList = k => TV_LISTS[k].list.map(m => tvSym(m.s)).join(',');
     const tvAll = () => Object.values(TV_LISTS).filter(t => t.list.length && !t.solo)
@@ -1410,12 +1440,12 @@
         <button type="button" class="dc-tvb" data-tv="${k}" data-act="dl" title="Download ${what} as a .txt — TradingView: watchlist menu → Import list">⬇ .txt</button></span>`;
     };
     const tvDay = D.asof || '';
-    let sec = 8;
+    let sec = 11;
     $.content.innerHTML = `<div class="scan-card dc">
       <div class="scan-head"><div><div class="scan-title">Swing-trading desk</div>
         <div class="scan-sub">what I would check every evening before the next session · as of ${asOfText()}</div></div>
-        ${breakouts.length + pullbacks.length + ipos.length + weekly.length + htfs.length ? `<button type="button" class="dc-tvb dc-tv-all" data-act="all"
-          title="One TradingView watchlist with a section per list (Breakout watch / Pullbacks / IPO bases / Weekly trend / High tight flags) — TradingView: watchlist menu → Import list">⬇ TradingView watchlist · all lists</button>` : ''}</div>
+        ${breakouts.length + pullbacks.length + ipos.length + weekly.length + htfs.length + fbDaily.length + fbWeekly.length ? `<button type="button" class="dc-tvb dc-tv-all" data-act="all"
+          title="One TradingView watchlist with a section per list (Breakout watch / Pullbacks / IPO bases / Weekly trend / High tight flags / Flat-top bases) — TradingView: watchlist menu → Import list">⬇ TradingView watchlist · all lists</button>` : ''}</div>
       <div class="dc-body">
         <div class="dc-answer"><span class="dc-dot r-${reg.level}"></span><div>
           <div class="dc-answer-t">Market: <b class="r-${reg.level}-t">${R.word}</b> — ${reg.pass} of ${reg.known} checks pass.</div>
@@ -1462,6 +1492,20 @@
           <div class="dc-note"><b>Not setups.</b> Liquid stocks with a pole of +80% or more that still lack something, then complete flags that trade too little for the list.
             They move up by themselves when the missing part is there; until then there is no entry. Not backtested and not in the track record.</div>
           ${radarTable(radar)}</section>
+        <section class="dc-wide"><div class="dc-h3row"><h3>9 · Flat-top bases — daily <span class="dc-muted">${fbDaily.length} stocks</span></h3>${tvButtons('fbd', 20)}</div>
+          <div class="dc-note"><b>Before the breakout:</b> after a rise of ${FD.minAdv}% or more, the highs keep stalling at one level (the line, touched at least twice) for ${FD.minBase}–${FD.maxBase} sessions,
+            no more than ${FD.maxDepth}% deep, with rising lows, while the rising 20-day SMA catches up under the price; the last ${FD.coil} closes within ${FD.coilBand}% under the line.
+            RS ≥ ${FR.minRS}, ≥ ₹${S.minTurnoverCr} cr/day; closest to the line first. The trade: a buy-stop at the line, stop at the coil low. A stock drops off once it closes above the line.
+            <b>NSE test of that trade, Nov 2024 – Dec 2026:</b> 892 fills lost 0.15× the risk per trade (35% winners, 53% stopped), RS ≥ 80 ones 0.11×; no base feature fixed it.
+            <b>No edge on the daily chart</b> — use it as a watchlist for your own chart reading.</div>
+          ${fbTable(fbDaily, 'fbd', 'session', 'No RS leader is coiled under a flat top on the daily chart right now.')}</section>
+        <section class="dc-wide"><div class="dc-h3row"><h3>10 · Flat-top bases — weekly <span class="dc-muted">${fbWeekly.length} stocks</span></h3>${tvButtons('fbw', 20)}</div>
+          <div class="dc-note"><b>Before the breakout, weekly bars</b> (this week's bar closes at the latest price): a rise of ${FW.minAdv}%+, a line touched at least twice over ${FW.minBase}–${FW.maxBase} weeks,
+            up to ${FW.maxDepth}% deep, rising lows, a rising 20-week SMA within ${FW.maPull}% of the line and the last ${FW.coil} weekly closes within ${FW.coilBand}% under it.
+            Buy-stop at the line, stop at the coil low. <b>NSE test, Oct 2025 – Nov 2026</b> (the history allows only this much): RS ≥ 80 fills made +0.15× the risk per trade (43% winners) and +5.0% vs NIFTY 500 after 13 weeks (median +2.4%) —
+            positive in both halves, but only 132 trades; RS under 80 lost money. <b>How winners moved:</b> most came back to the line within a few weeks and often closed under it
+            before going — don't sell that dip, the coil low is the stop; they took a median 7 weeks to make 2× the risk. A very quiet coil (volume under ${FR.quiet}× the base's) did worse and ranks last.</div>
+          ${fbTable(fbWeekly, 'fbw', 'week', 'No RS leader is coiled under a flat top on the weekly chart right now.')}</section>
         ${extended.length ? `<section class="dc-wide"><h3>${sec++} · Don't chase — extended leaders</h3>
           <div class="dc-note">Up > 20% in a week or > ${S.maxMonth}% in a month: wait for a base or a pullback.</div>
           <div class="dc-chips">${ext}</div></section>` : ''}

@@ -36,7 +36,7 @@
   --violet-bg: rgba(163, 113, 247, .12);
   --fii: #4c8dff;
   --dii: #e3863f;
-  --sc-1: #4c8dff; --sc-2: #e3863f; --sc-3: #3fb950; --sc-4: #a371f7; --sc-5: #d29922; --sc-other: #3a3d44;
+  --sc-1: #4c8dff; --sc-2: #e3863f; --sc-3: #3fb950; --sc-4: #a371f7; --sc-5: #d29922; --sc-6: #39b8ae; --sc-other: #3a3d44;
   --grid: #1c1e22;
   --zone-up: rgba(63, 185, 80, .05);
   --zone-dn: rgba(248, 81, 73, .05);
@@ -78,7 +78,7 @@
   --violet-bg: rgba(130, 80, 223, .08);
   --fii: #1f6feb;
   --dii: #d4691e;
-  --sc-1: #1f6feb; --sc-2: #d4691e; --sc-3: #1a7f37; --sc-4: #8250df; --sc-5: #b08800; --sc-other: #c9cdd3;
+  --sc-1: #1f6feb; --sc-2: #d4691e; --sc-3: #1a7f37; --sc-4: #8250df; --sc-5: #b08800; --sc-6: #13777a; --sc-other: #c9cdd3;
   --grid: #eff1f3;
   --zone-up: rgba(26, 127, 55, .05);
   --zone-dn: rgba(207, 34, 46, .04);
@@ -299,6 +299,7 @@ a.btn:hover { text-decoration: none; }
 .tabs .n { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.tiles.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tile { display: block; padding: 12px 16px; color: var(--text) !important; border-left: 1px solid var(--border); }
 .tile:first-child { border-left: 0; }
 .tile:hover { background: var(--surface-2); text-decoration: none; }
@@ -542,7 +543,7 @@ input.pick { accent-color: var(--accent); cursor: pointer; width: 14px; height: 
 /* ================================================================== responsive */
 @media (max-width: 1600px) { .hide-md { display: none; } }
 @media (max-width: 1280px) {
-  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles, .tiles.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tile:nth-child(4) { border-left: 0; }
   .tile:nth-child(n+4) { border-top: 1px solid var(--border); }
   .hero-in { grid-template-columns: auto minmax(0, 1fr); }
@@ -565,7 +566,7 @@ input.pick { accent-color: var(--accent); cursor: pointer; width: 14px; height: 
   .topbar { padding: 0 12px; gap: 8px; }
   .page { padding: 18px 14px 48px; }
   .grid.two, .grid.three, .grid.four { grid-template-columns: minmax(0, 1fr); }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles, .tiles.six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile:nth-child(odd) { border-left: 0; }
   .tile:nth-child(n+3) { border-top: 1px solid var(--border); }
   .donut-wrap { grid-template-columns: minmax(0, 1fr); }

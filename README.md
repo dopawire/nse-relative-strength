@@ -145,6 +145,19 @@ A website (FastAPI backend + React frontend in `frontend/`, served on
   then complete flags too thinly traded for the list, each with what is
   missing.  Not backtested, not in the track record.  Keeping the old pole
   when a new high beats it by 1–5% was tested and rejected (median −3 to −6%).
+  **Flat-top bases, daily and weekly** (`maths.flat_base`) — before the
+  breakout: after a rise (+20% daily / +30% weekly) the highs keep stalling at
+  one line (2+ swing-high touches), the lows rise and a rising 20-bar SMA
+  catches up under the price, the last closes coiled just under the line.
+  RS ≥ 80, liquid, closest to the line first; a stock drops off once it closes
+  above the line.  The trade is a buy-stop at the line, stop at the coil low.
+  NSE test of that trade (exit at 2× risk / stop / 20 sessions or 13 weeks):
+  daily 892 fills −0.15R a trade (RS ≥ 80 −0.11R) — no edge; weekly (Oct
+  2025 – Nov 2026 only) RS ≥ 80, 132 fills +0.15R, +5.0% vs NIFTY 500 after
+  13 weeks, positive in both halves but a small sample.  Winners usually
+  came back to retest the line (and often closed under it) before running —
+  exiting on that dip threw the edge away.  A very quiet coil (< 0.6× the
+  base's volume) did worse and ranks last.  Not in the track record yet.
   **New listings:** a stock's first 10 sessions after listing (listing-day
   volume is often 50–100× normal) are left out of every volume average —
   volume ×, dry-up and the HTF flag/pole ratio (`maths.listing_vsince`).

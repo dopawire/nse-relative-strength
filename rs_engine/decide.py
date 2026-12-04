@@ -11,6 +11,8 @@ always agree.
 """
 from statistics import median as _median
 
+from rs_engine.maths import FB_DAILY, FB_WEEKLY
+
 # EMA flags follow EMA_PERIODS = [20, 50, 100, 150, 200]
 EMA_I = {20: 0, 50: 1, 100: 2, 150: 3, 200: 4}
 
@@ -57,7 +59,32 @@ WEEKLY = {"sma": 10, "minRS": 90, "minAdr": 2, "maxAdr": 8, "maxWeek": 15, "maxM
 # size the position to the wider stop.
 HTF_RULES = {"minPole": 100, "poleWeeks": 9, "maxFlag": 25, "flagWeeks": [1, 8], "dry": 0.7,
              "boDays": 5}
+# Flat-top bases (maths.flat_base): a line the highs keep stalling at, rising
+# lows, a rising 20-bar SMA catching up under the price.  Listed only while
+# coiled under the line — before the breakout; the trade is a buy-stop at the
+# line, stop at the coil low.  RS leaders, closest to the line first.
+# NSE test of exactly that trade (liquid stocks, delisted ones missing; exit
+# at 2× risk, the stop, or after 20 sessions / 13 weeks; 90% range by month):
+#   daily (Nov 2024 – Dec 2026): 1,993 coiled signals, 46% triggered (median
+#     2 sessions later), 50% hit the stop level first.  892 trades: −0.15R
+#     a trade (−0.27 … −0.02), 35% winners, 53% stopped, +0.2% vs NIFTY 500
+#     after 20 sessions.  RS ≥ 80: −0.11R.  No base feature (touches, length,
+#     depth, coil width, SMA gap, prior run) made it reliably positive.
+#   weekly (Oct 2025 – Nov 2026 only): 513 signals, 47% triggered; 195 trades
+#     +0.05R, +2.5% vs NIFTY 500 after 13 weeks.  RS ≥ 80: 132 trades +0.15R
+#     (−0.08 … +0.34), 43% winners, +0.14R / +0.16R in the two halves; +5.0%
+#     vs NIFTY 500 after 13 weeks (median +2.4%).  RS < 80: −0.25R.
+#   How the winners moved: 87% (daily) / 90% (weekly) came back to retest the
+#     line within 10 bars and 63% / 56% closed back under it at some point
+#     in the first 5 — exiting when the breakout bar closed back under the
+#     line cut more winners than losers (weekly RS ≥ 80: +0.15R → +0.01R), so
+#     the stop stays at the coil low.  Slow: a median 14 sessions / 7 weeks
+#     to reach 2× risk.  Losers never got going (best point a median 0.5R).
+#   Volume: a very quiet coil (under 0.6× the base's volume) did worse on
+#     both timeframes (−0.24R / −0.27R); volume ≥ 1× into the line better.
+FB_RULES = {"minRS": 80, "quiet": 0.6}
 N_BREAKOUTS, N_PULLBACKS, N_EXTENDED, N_IPOS, N_WEEKLY, N_HTF = 25, 15, 12, 15, 25, 15
+N_FB = 20
 N_RADAR, N_RADAR_THIN = 15, 5
 
 
@@ -256,6 +283,21 @@ def htf_missing(m):
     return [k for k in ("pole", "rest", "deep") if r[k]]
 
 
+def fb_quiet(m, key):
+    """The coil's volume under 0.6× the base's — did worse in the test."""
+    cv = (m.get(key) or {}).get("cv")
+    return cv is not None and cv < FB_RULES["quiet"]
+
+
+def flat_base_list(stocks, key):
+    """Flat-top bases coiled under their line (m[key] = maths.flat_base: "fbd"
+    daily, "fbw" weekly): liquid RS leaders, closest to the line first, a
+    very quiet coil last."""
+    rows = [m for m in stocks if m.get(key) and not m.get("nw") and _liquid(m)
+            and (m.get("rr") or 0) >= FB_RULES["minRS"]]
+    return sorted(rows, key=lambda m: (fb_quiet(m, key), -m[key]["dist"], m["s"]))
+
+
 def near_10w(m):
     """Within WEEKLY["near"]% above the 10-week SMA — the low-risk entry."""
     d = (m.get("wk") or {}).get("d")
@@ -364,6 +406,7 @@ def analyse(stocks, market=None, osc=None, fii_month=None, group_pct=None):
     radar = sorted((m for m in stocks if not m.get("nw") and htf_missing(m)),
                    key=lambda m: (len(htf_missing(m)), -(m.get("htf") or m["htr"])["dist"], m["s"]))
     radar = [m for m in radar if not m.get("htf")][:N_RADAR] + [m for m in radar if m.get("htf")][:N_RADAR_THIN]
+    fbd, fbw = flat_base_list(stocks, "fbd"), flat_base_list(stocks, "fbw")
     ext = [m for m in live if (m.get("rr") or 0) >= S["minRS"] and _liquid(m)
            and ((m.get("w1") or 0) > 20 or (m.get("m1") or 0) > S["maxMonth"])]
     ext.sort(key=lambda m: -(m.get("w1") or 0))
@@ -387,10 +430,13 @@ def analyse(stocks, market=None, osc=None, fii_month=None, group_pct=None):
         "weekly": [m["s"] for m in wkl],
         "htf": [m["s"] for m in htf],
         "htf_radar": [{"s": m["s"], "miss": htf_missing(m)} for m in radar],
+        "fb_daily": [m["s"] for m in fbd],
+        "fb_weekly": [m["s"] for m in fbw],
         "rules": {k: list(v) if isinstance(v, tuple) else v for k, v in SWING.items()},
         "ipo_rules": dict(IPO),
         "weekly_rules": dict(WEEKLY),
         "htf_rules": dict(HTF_RULES),
+        "fb_rules": {**FB_RULES, "daily": dict(FB_DAILY), "weekly": dict(FB_WEEKLY)},
         "tags": {m["s"]: [t for t, f in (("tight", tight), ("dry", drying), ("surge", surge),
                                          ("dhi", deliv_high), ("dlo", deliv_weak), ("near10", near_10w), ("vdry", htf_dry)) if f(m)]
                  for m in brk[:N_BREAKOUTS] + pb[:N_PULLBACKS] + ipo[:N_IPOS] + wkl[:N_WEEKLY]

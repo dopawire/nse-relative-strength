@@ -172,7 +172,8 @@ def test_swing_lists_and_tradingview_exports(server, browser):
     page.wait_for_selector("[data-testid=regime-checks] li")
     assert len(page.query_selector_all("[data-testid=regime-checks] li")) == len(D["regime"]["checks"])
     for key, tbl, n in (("breakouts", "tbl-breakouts", 25), ("pullbacks", "tbl-pullbacks", 15),
-                        ("ipos", "tbl-ipos", 15), ("weekly", "tbl-weekly", 25), ("htf", "tbl-htf", 15)):
+                        ("ipos", "tbl-ipos", 15), ("weekly", "tbl-weekly", 25), ("htf", "tbl-htf", 15),
+                        ("fb_daily", "tbl-fb-daily", 20), ("fb_weekly", "tbl-fb-weekly", 20)):
         rows = page.query_selector_all(f"[data-testid={tbl}] tbody tr")
         assert len(rows) == min(n, len(D.get(key) or [])), key
         if rows:
@@ -192,6 +193,11 @@ def test_swing_lists_and_tradingview_exports(server, browser):
         heads = [h.inner_text().lower() for h in page.query_selector_all("[data-testid=tbl-htf] th")]
         for h in ("pole", "flag", "pivot", "vs pivot", "early trigger", "flag vol"):
             assert h in heads                                     # (headers are CSS-uppercased)
+    for tbl in ("tbl-fb-daily", "tbl-fb-weekly"):
+        if page.query_selector(f"[data-testid={tbl}] tbody tr"):
+            heads = [h.inner_text().lower() for h in page.query_selector_all(f"[data-testid={tbl}] th")]
+            for h in ("line", "vs line", "base", "20 sma", "stop"):
+                assert h in heads, tbl
     radar = [x["s"] for x in D.get("htf_radar") or []]
     rows = page.query_selector_all("[data-testid=tbl-radar] tbody tr")
     assert [r.get_attribute("data-sym") for r in rows] == radar

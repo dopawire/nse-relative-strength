@@ -262,3 +262,17 @@ def test_htf_stage_order():
     c["htf"].update(et=470.0, es=450.0, eb=0)                 # early trigger hit
     d = decide.analyse(universe() + [a, b, c])
     assert d["htf"] == ["STAGE1", "STAGE2", "STAGE3"]
+
+
+def test_flat_base_lists():
+    def fb(s, key="fbd", dist=-2.0, cv=1.0, **kw):
+        m = stock(s, "Alpha", **kw)
+        m[key] = {"p": 500.0, "n": 20, "tch": 3, "dp": 8.0, "adv": 30, "ma": 480.0, "stop": 470.0,
+                  "dist": dist, "cv": cv}
+        return m
+    d = decide.analyse(universe() + [
+        fb("FNEAR", dist=-0.5), fb("FFAR", dist=-5.0), fb("FMID", dist=-2.0), fb("FQUIET", dist=-0.1, cv=0.4),
+        fb("FWEAK", rr=70), fb("FTHIN", tv=1), fb("FNEW", nw=4), fb("WONE", key="fbw", dist=-3.0)])
+    assert d["fb_daily"] == ["FNEAR", "FMID", "FFAR", "FQUIET"]     # closest first, a very quiet coil last
+    assert d["fb_weekly"] == ["WONE"]
+    assert d["fb_rules"]["minRS"] == 80 and d["fb_rules"]["weekly"]["maxBase"] == 45

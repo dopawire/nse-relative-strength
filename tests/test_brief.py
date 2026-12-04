@@ -64,3 +64,16 @@ def test_watchlist_file_roundtrip(tmp_path):
     assert watchlist.write(["reliance", "RELIANCE", "M&M", "bad sym!", ""], p) == ["RELIANCE", "M&M"]
     assert watchlist.read(p) == ["RELIANCE", "M&M"]
     assert watchlist.read(str(tmp_path / "none.txt")) == []
+
+
+def test_brief_weekly_flat_bases(tmp_path, monkeypatch):
+    monkeypatch.setattr(watchlist, "STATE", str(tmp_path / "st.json"))
+    d = data()
+    assert "Flat-top bases" not in send_brief.compose(d, [])
+    m = d["levels"][0]["groups"][0]["members"][0]
+    m["fbw"] = {"p": 3030.0, "n": 44, "tch": 5, "dp": 33.3, "adv": 147, "ma": 2781.4, "stop": 2676.6,
+                "dist": -5.9, "cv": 0.75}
+    d["decide"]["fb_weekly"] = ["AAA", "GONE"]
+    txt = send_brief.compose(d, [])
+    assert "coiled under the line</b> (2)" in txt and "buy-stop 3030 (5.9% away), stop 2676.6, base 44 wk" in txt
+    assert "GONE" not in txt
