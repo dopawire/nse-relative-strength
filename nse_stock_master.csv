@@ -2643,7 +2643,6 @@ OLIL,Oneclick Logistics India Limited,EQ,INE0OPS01011,Services,Services,Transpor
 CRYSTALCP,Crystal Crop Protection Limited,EQ,INE101P01016,Commodities,Chemicals,Fertilizers & Agrochemicals,Pesticides & Agrochemicals
 HEGRAPHITE,HEG Limited,BE,INE0Y9J01020,Industrials,Capital Goods,Industrial Products,Electrodes & Refractories
 MAHACOAL,Mahanadi Coalfields Limited,EQ,INE03K401026,Energy,Oil Gas & Consumable Fuels,Consumable Fuels,Coal
-SMLMAH-RE,SML Mahindra Limited-RE,BE,INE294B20019,Industrials,Capital Goods,Agricultural Commercial & Construction Vehicles,Commercial Vehicles
 SPECTSTM,Spectrum Talent Management Limited,EQ,INE0OL001018,Services,Services,Commercial Services & Supplies,Diversified Commercial Services
 BONLON-RE,Bonlon Industries Limited-RE,BE,INE0B9A20018,Commodities,Metals & Mining,Metals & Minerals Trading,Trading - Metals
 INFINIUM,Infinium Pharmachem Limited,EQ,INE0MRE01011,Healthcare,Healthcare,Pharmaceuticals & Biotechnology,Pharmaceuticals
@@ -2653,8 +2652,8 @@ MATANGI,Matangi Rubber Limited,BE,INE1DHT01017,Consumer Discretionary,Automobile
 MONOMARK,Monomark Engineering (India) Limited,BE,INE1WHW01011,Services,Services,Commercial Services & Supplies,Diversified Commercial Services
 SWARA,Swara Baby Products Limited,EQ,INE1CDT01026,Fast Moving Consumer Goods,Fast Moving Consumer Goods,Personal Products,Personal Care
 ENCUBE,Encube Ethicals Limited,EQ,INE302V01026,Healthcare,Healthcare,Pharmaceuticals & Biotechnology,Pharmaceuticals
-SKCIL,Shri Keshav Cements and Infra Limited,EQ,INE260E01014,,,,
-INTEGRIS,Integris Medtech Limited,EQ,INE05GT01023,,,,
-TIERAMET,Tieramet Limited,BE,INE2S5801018,,,,
-TMCINDIA,TMC Transformers (India) Limited,EQ,INE1EKW01013,,,,
-TRAVELPLUS,Travelstack Tech Limited,EQ,INE077301021,,,,
+SKCIL,Shri Keshav Cements and Infra Limited,EQ,INE260E01014,Commodities,Construction Materials,Cement & Cement Products,Cement & Cement Products
+INTEGRIS,Integris Medtech Limited,EQ,INE05GT01023,Healthcare,Healthcare,Healthcare Equipment & Supplies,Medical Equipment & Supplies
+TIERAMET,Tieramet Limited,BE,INE2S5801018,Industrials,Capital Goods,Industrial Products,Aluminium Copper & Zinc Products
+TMCINDIA,TMC Transformers (India) Limited,EQ,INE1EKW01013,Industrials,Capital Goods,Electrical Equipment,Heavy Electrical Equipment
+TRAVELPLUS,Travelstack Tech Limited,EQ,INE077301021,Consumer Discretionary,Consumer Services,Leisure Services,Tour Travel Related Services
