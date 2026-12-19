@@ -9,6 +9,7 @@ import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Focus } from './pages/Focus';
 import { Swing } from './pages/Swing';
+import { AutoTrade } from './pages/AutoTrade';
 import { Rankings } from './pages/Rankings';
 import { Breadth } from './pages/Breadth';
 import { RotationPage } from './pages/Rotation';
@@ -41,6 +42,7 @@ export function App() {
           <Route index element={<Overview />} />
           <Route path="focus" element={<Focus />} />
           <Route path="swing" element={<Swing />} />
+          <Route path="autotrade" element={<AutoTrade />} />
           <Route path="rankings" element={<Navigate to="/rankings/macro" replace />} />
           <Route path="rankings/:level" element={<Rankings />} />
           <Route path="listings" element={<Listings />} />

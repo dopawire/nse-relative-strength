@@ -191,23 +191,34 @@ def main():
 
     with open(RS_DATA, encoding="utf-8") as f:
         data = json.load(f)
-    text = compose(data, watchlist.read(), save=not args.dry_run)
-    if not text:
-        print("brief: no decisions in rs_data.json — nothing to send")
-        return 0
-    session = data["decide"]["asof"]
+    session = (data.get("decide") or {}).get("asof")
     if args.dry_run:
+        text = compose(data, watchlist.read(), save=False)
+        if not text:
+            print("brief: no decisions in rs_data.json — nothing to send")
+            return 0
         print(text)
         return 0
     if not token or not chat:
         print("brief: TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — skipped (see send_brief.py)")
         return 0
-    if not args.force and os.path.exists(SENT) and open(SENT).read().strip() == session:
-        print(f"brief: already sent for {session}")
+    if not session:
+        print("brief: no decisions in rs_data.json — nothing to send")
+        return 0
+    if not args.force and os.path.exists(SENT):
+        with open(SENT, encoding="utf-8") as f:
+            if f.read().strip() == session:
+                print(f"brief: already sent for {session}")
+                return 0
+    text = compose(data, watchlist.read(), save=False)
+    if not text:
+        print("brief: no decisions in rs_data.json — nothing to send")
         return 0
     send(token, chat, text)
+    # persist watchlist cross state only after Telegram accepts the message
+    watchlist.alerts(data, watchlist.read(), save=True)
     os.makedirs(os.path.dirname(SENT), exist_ok=True)
-    with open(SENT, "w") as f:
+    with open(SENT, "w", encoding="utf-8") as f:
         f.write(session)
     print(f"brief: sent for {session}")
     return 0

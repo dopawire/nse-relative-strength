@@ -50,14 +50,20 @@ export function AppProvider({ me, children }: { me: Me; children: ReactNode }) {
   }, []);
 
   // Admins: the stars are mirrored to the server's watchlist file, which the
-  // evening Telegram brief alerts on.  Merge the server's list once at start.
+  // evening Telegram brief alerts on.  Trust the server list so deletions
+  // made on another device aren't resurrected; only seed it when empty.
   useEffect(() => {
     if (!me.can.edit_watchlist) return;
     getWatchlist().then(r => {
+      const server = r.symbols || [];
       setWatch(prev => {
-        const merged = new Set([...prev, ...(r.symbols || [])]);
-        if (merged.size !== (r.symbols || []).length) putWatchlist([...merged]).catch(() => {});
-        return merged;
+        if (server.length) {
+          const next = new Set(server);
+          store.set('rs_watchlist', JSON.stringify([...next]));
+          return next;
+        }
+        if (prev.size) putWatchlist([...prev]).catch(() => {});
+        return prev;
       });
     }).catch(() => {});
   }, [me.can.edit_watchlist]);

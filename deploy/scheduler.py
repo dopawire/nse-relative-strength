@@ -40,7 +40,8 @@ def backup(now):
     out = os.path.join(DATA, "backups")
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, f"nse-rs-{now:%Y%m%d-%H%M}.tar.gz")
-    with tarfile.open(path, "w:gz") as tar:
+    tmp = path + ".tmp"
+    with tarfile.open(tmp, "w:gz") as tar:
         for name in sorted(os.listdir(DATA)):
             if name in ("backups",) or name.endswith(".tmp"):
                 continue
@@ -48,6 +49,8 @@ def backup(now):
         arc = os.path.join(CACHE, ".nse_archive.json")
         if os.path.exists(arc):
             tar.add(arc, arcname="cache/.nse_archive.json")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
     olds = sorted(f for f in os.listdir(out) if f.startswith("nse-rs-") and f.endswith(".tar.gz"))
     for f in olds[:-KEEP_BACKUPS]:
         os.remove(os.path.join(out, f))

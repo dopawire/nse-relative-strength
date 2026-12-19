@@ -23,7 +23,16 @@ fi
 gen="$("$PY" -c "import json; print(json.load(open('rs_data.json'))['meta']['gen'])")"
 # the master too: the cloud fallback build (daily_build.yml) reads the
 # committed universe, so new listings must be pushed for it to see them
-git add rs_data.json nse_stock_master.csv nse_fii_dii_monthly.csv nse_fii_dii_daily.csv nse_picks.jsonl nse_events.csv nse_ipos.csv
+SNAP_FILES=(rs_data.json nse_stock_master.csv nse_fii_dii_monthly.csv nse_fii_dii_daily.csv nse_picks.jsonl nse_events.csv nse_ipos.csv)
+# skip auto-pull/rebase when non-snapshot tracked files are dirty so cron never
+# autostashes in-progress development edits
+DIRTY_OTHER="$(git diff HEAD --name-only -- . ':!rs_data.json' ':!nse_*.csv' ':!nse_picks.jsonl')"
+if [ -n "$DIRTY_OTHER" ]; then
+    echo "publish_site: skipping — uncommitted code changes present:" >&2
+    printf '  %s\n' $DIRTY_OTHER >&2
+    exit 0
+fi
+git add "${SNAP_FILES[@]}"
 if git diff --cached --quiet; then
     echo "rs_data.json unchanged — nothing to publish"
     exit 0

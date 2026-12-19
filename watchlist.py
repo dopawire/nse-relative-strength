@@ -97,7 +97,9 @@ def alerts(data, watch, state_path=None, save=True):
             out.append(f"• <b>{html.escape(s)}</b>"
                        f"{'' if chg is None else f' ({chg:+.1f}%)'} — " + "; ".join(what))
     if save and asof:
-        os.makedirs(os.path.dirname(state_path), exist_ok=True)
-        with open(state_path, "w", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
+        tmp = state_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(state, f)
+        os.replace(tmp, state_path)
     return out

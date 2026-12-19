@@ -29,7 +29,8 @@ def export(out_dir=None, src_dir=None):
         shutil.rmtree(out)
     shutil.copytree(src, out)
     shutil.copy(data, os.path.join(out, "rs_data.json"))
-    open(os.path.join(out, ".nojekyll"), "w").close()
+    with open(os.path.join(out, ".nojekyll"), "w", encoding="utf-8"):
+        pass
     total = sum(os.path.getsize(os.path.join(out, f))
                 for f in os.listdir(out))
     print(f"static site written to {out} ({total / 1e6:.1f} MB)")

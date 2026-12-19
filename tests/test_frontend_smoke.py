@@ -20,6 +20,21 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.smoke
 USER, PW = "smoke", "smoke test password"
+SMOKE_LEDGER = {
+    "version": 1, "start": "2026-11-02", "capital": 500000, "cash": 480000.0, "asof": "2026-11-04",
+    "regime": "mixed", "events": [{"t": "buy", "date": "2026-11-04", "sym": "ABC", "qty": 100, "px": 200.0, "stop": 190.0}],
+    "orders": [{"sym": "XYZ", "n": "Xyz Limited", "kind": "breakout", "trig": 105.0, "stop": 100.0, "limit": 106.0,
+                "close": 103.0, "note": "above the 10-day high", "risk_pct": 4.8, "dist_pct": 1.9, "score": 99,
+                "why": ["Breakout", "tight base"], "rr": 95, "adr": 3.0, "ev": None, "industry": "X",
+                "qty": 370, "risk": 1850.0, "value": 38850.0, "funded": True}],
+    "positions": [{"sym": "ABC", "n": "Abc Limited", "kind": "htf", "entry_date": "2026-11-04", "entry": 200.0,
+                   "qty": 100, "qty0": 100, "stop": 190.0, "stop0": 190.0, "r": 10.0, "partial": False,
+                   "days": 1, "last": 204.0, "realised": 0.0}],
+    "trades": [{"sym": "DEF", "n": "Def Limited", "kind": "breakout", "entry_date": "2026-11-02", "entry": 50.0,
+                "exit_date": "2026-11-03", "exit": 48.0, "qty": 100, "pnl": -200.0, "r": -1.0, "ret_pct": -4.0,
+                "days": 1, "reason": "stop"}],
+    "equity": [["2026-11-02", 500000.0], ["2026-11-03", 499800.0], ["2026-11-04", 500200.0]],
+}
 
 
 @pytest.fixture(scope="module")
@@ -35,8 +50,10 @@ def server(tmp_path_factory):
     if not (ROOT / "rs_data.json").exists():
         pytest.skip("no rs_data.json")
     tmp = tmp_path_factory.mktemp("auth")
+    # a throwaway paper account (never the real ~/.config/nse-rs one)
+    (tmp / "autotrade_ledger.json").write_text(json.dumps(SMOKE_LEDGER))
     env = dict(os.environ, NSE_RS_AUTH="1", NSE_RS_USERS=str(tmp / "users.json"),
-               NSE_RS_SECRET="smoke-secret", NSE_RS_COOKIE_SECURE="0")
+               NSE_RS_SECRET="smoke-secret", NSE_RS_COOKIE_SECURE="0", NSE_RS_PRIVATE_DIR=str(tmp))
     subprocess.run([sys.executable, "-m", "backend.users", "add", USER, "--admin"], cwd=ROOT,
                    env=dict(env, NSE_RS_PASSWORD=PW), check=True, capture_output=True)
     s = socket.socket()
@@ -248,6 +265,21 @@ def test_focus_breadth_rotation_flows_scans_listings(server, browser):
     page.goto(server + "/listings", wait_until="networkidle")
     page.wait_for_timeout(300)
     assert page.query_selector("[data-testid=listings]") or "No new listings" in page.inner_text("main")
+    assert page.errors == [], page.errors
+    ctx.close()
+
+
+def test_autotrade_page(server, browser):
+    ctx, page = new_page(browser, server)
+    page.goto(server + "/autotrade", wait_until="networkidle")
+    page.wait_for_selector("[data-testid=at-orders]")
+    assert "XYZ" in page.inner_text("[data-testid=at-orders]")
+    assert "ABC" in page.inner_text("[data-testid=at-positions]")
+    assert "stop" in page.inner_text("[data-testid=at-trades]")
+    assert "₹5,00,200" in page.inner_text("[data-testid=at-equity]")
+    page.fill(".at-field:has-text('Risk per trade') input", "0.6")
+    page.click("[data-act=at-save]")
+    page.wait_for_selector("text=Saved")
     assert page.errors == [], page.errors
     ctx.close()
 

@@ -9,6 +9,7 @@ const I = (d: string) => (p: SVGProps<SVGSVGElement>) => (
 
 export const IconHome = I('M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z');
 export const IconTarget = I('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-4a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2z');
+export const IconRobot = I('M12 3v3m-6 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zm3 4v1m6-1v1M9 17h6M2 13v2m20-2v2');
 export const IconBolt = I('M13 2 4 14h7l-1 8 9-12h-7z');
 export const IconLayers = I('m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5M3 16l9 5 9-5');
 export const IconPulse = I('M3 12h4l3-8 4 16 3-8h4');

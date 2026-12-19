@@ -101,10 +101,49 @@ export interface Track { n?: number; since?: string; live_since?: string | null;
 
 export interface Me {
   user: string; role: 'admin' | 'viewer'; auth: boolean;
-  can: { update_prices: boolean; refresh_stocks: boolean; edit_watchlist: boolean };
+  can: { update_prices: boolean; refresh_stocks: boolean; edit_watchlist: boolean; view_autotrade?: boolean };
 }
 
 export interface PipelineStatus {
   running: boolean; task: string | null; started_at: string | null; finished_at: string | null;
   last_result: string | null; last_output: string;
 }
+
+// ---- paper auto-trader (/api/autotrade)
+export type Regime = 'on' | 'mixed' | 'off';
+export interface AtOrder {
+  sym: string; n: string; kind: string; trig: number; stop: number; limit: number; close: number; note: string;
+  risk_pct: number; dist_pct: number; score: number; why: string[]; rr: number | null; adr: number | null;
+  ev: string | null; industry: string | null; qty: number; risk: number; value: number; funded?: boolean;
+}
+export interface AtPosition {
+  sym: string; n: string | null; kind: string; entry_date: string; entry: number; qty: number; qty0: number;
+  stop: number; stop0: number; r: number; partial: boolean; days: number; last: number; realised: number;
+}
+export interface AtTrade {
+  sym: string; n: string | null; kind: string; entry_date: string; entry: number; exit_date: string; exit: number;
+  qty: number; pnl: number; r: number | null; ret_pct: number; days: number; reason: string;
+}
+export interface AtEvent { t: 'buy' | 'sell' | 'skip'; date: string; sym: string; qty?: number; px?: number; stop?: number; reason?: string; pnl?: number }
+export interface AtStats {
+  equity: number; ret_pct: number; trades: number; win_rate: number | null; avg_r: number | null;
+  max_dd_pct: number; open: number; open_risk: number; cash: number;
+}
+export interface AtLedger {
+  start: string | null; capital: number; cash: number; asof: string | null; regime: Regime | null;
+  orders: AtOrder[]; positions: AtPosition[]; trades: AtTrade[]; equity: [string, number][];
+  events: AtEvent[]; history?: AtEvent[];
+}
+export interface AtSettings {
+  capital: number; risk_pct: number; max_positions: number; max_orders: number; max_orders_mixed: number;
+  max_position_pct: number; enabled: boolean; regime_mult: Record<Regime, number>; stop_adr: number;
+  pullback_stop_adr?: number; target_r: number; partial: number; trail_ema: number; max_days: number;
+  results_days: number; exit_before_results?: number; limit_buffer_pct: number; slippage_pct: number;
+  max_stop_pct?: number; max_trigger_adr?: number; sizing?: string; progressive?: boolean;
+}
+export interface AtSetupRow { k: string; n: number; pnl: number; r: number; won: number }
+export interface AtReplay {
+  start: string; asof: string; capital: number; stats: AtStats; by_setup?: AtSetupRow[]; bench_ret_pct: number | null;
+  equity: [string, number][]; bench: [string, number][]; trades: AtTrade[];
+}
+export interface Autotrade { settings: AtSettings; ledger: AtLedger | null; stats: AtStats | null; replay: AtReplay | null }

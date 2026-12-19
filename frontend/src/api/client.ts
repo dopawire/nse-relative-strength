@@ -1,6 +1,6 @@
 import { useQuery, useQueries } from '@tanstack/react-query';
 import type {
-  Breadth, Decide, Flows, Level, LevelSummary, Me, Meta, PipelineStatus, Rotation, StockDetail, Track,
+  Autotrade, Breadth, Decide, Flows, Level, LevelSummary, Me, Meta, PipelineStatus, Rotation, StockDetail, Track,
 } from './types';
 
 export class ApiError extends Error {
@@ -38,6 +38,9 @@ export const useRotation = () => useQuery({ queryKey: ['rotation'], queryFn: () 
 export const useFlows = () => useQuery({ queryKey: ['flows'], queryFn: () => api<Flows>('/api/flows'), ...opts });
 export const useDecide = () => useQuery({ queryKey: ['decide'], queryFn: () => api<Decide>('/api/decide'), ...opts });
 export const useTrack = () => useQuery({ queryKey: ['track'], queryFn: () => api<Track>('/api/track'), ...opts });
+export const useAutotrade = () => useQuery({ queryKey: ['autotrade'], queryFn: () => api<Autotrade>('/api/autotrade'), ...opts });
+export const putAutotradeSettings = (s: Partial<Autotrade['settings']>) =>
+  api<{ ok: boolean }>('/api/autotrade/settings', { method: 'PUT', body: JSON.stringify(s) });
 export const useStock = (sym: string | null) =>
   useQuery({ queryKey: ['stock', sym], queryFn: () => api<StockDetail>(`/api/stock/${encodeURIComponent(sym ?? '')}`),
     enabled: !!sym, ...opts });

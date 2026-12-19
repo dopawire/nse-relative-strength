@@ -168,6 +168,38 @@ A website (FastAPI backend + React frontend in `frontend/`, served on
   watchlist menu → *Import list*).  Symbols use TradingView's form — `&`
   and `-` become `_` (M&M → `NSE:M_M`, BAJAJ-AUTO → `NSE:BAJAJ_AUTO`), as
   does the level pages' *Copy for TradingView*.
+- **Auto-trader** tab (paper) — the evening chart review, alerts and sizing
+  done by rules.  `paper_trade.py` runs after each build (`cron_daily.sh`):
+  it scores every stock in the Swing lists (the backtested tells — tight
+  base, volume drying up, leading group, RS, delivery — plus setup type and
+  closeness to the trigger), drops results-ahead names and keeps the best
+  8 (none in a Risk-off market).  Each gets a **stop-limit buy**
+  just above its setup high (10-day high · high since listing · the HTF's
+  early trigger or pivot · today's high for a pullback), a **stop** at the
+  setup low capped at 1.5 ADR, and a size: shares = equity × 1% ÷
+  (trigger − stop), at most 30% of equity per stock, 6 positions at most.
+  The next evening it applies that session's real bars: fills, stops; at
+  2R the stop moves to breakeven and the whole position then rides the
+  20-day EMA (out on a close under it); a trade that never reaches 2R is
+  sold after 20 sessions; out before results.  These settings came from a
+  one-year replay (Nov 2025 – Nov 2026, NIFTY 500 +0.7%): the first,
+  cautious ones (0.75% risk, half size when Mixed, 8 positions, 1-ADR
+  stop, half sold at 2R) made +10%; these +34% with a 12.5% max drawdown,
+  both half-years positive.  The regime filter mattered most — trading
+  through Risk-off markets turned the year into −30%.  One year and ~50
+  trades: expect less live.  Fills are
+  conservative on daily bars (no open price: a gap-up fills at the limit
+  or not at all, a gap through a stop fills mid-range, a bar that touches
+  stop and target counts as the stop, 0.1% slippage).  A Telegram message
+  lists the fills and the next orders.  Paper only — no broker is
+  contacted; the orders are the ones a broker adapter would place.
+  Private files, never in the published `rs_data.json`:
+  `~/.config/nse-rs/autotrade_settings.json` / `autotrade_ledger.json`
+  (Docker: `/data`; `NSE_RS_PRIVATE_DIR` moves them); the page and its
+  API are admin-only.  `python paper_trade.py --replay 250` runs the same
+  rules over the last year from the backfilled lists
+  (`autotrade_replay.json`, shown on the page); `--dry-run` prints
+  tonight's plan, `--reset` starts a fresh account.
 - **Track record** (on both pages) — every build logs the day's calls to
   `nse_picks.jsonl` and scores them 5 / 10 / 20 sessions later: focus /
   avoid sectors and the size pick vs the average stock, the breakout and

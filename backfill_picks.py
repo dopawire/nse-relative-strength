@@ -184,12 +184,16 @@ class Stock:
         return 2 * r[0] + r[1] + r[2] + r[3]
 
 
-def iter_days(sessions):
+def iter_days(sessions, caches=None):
     """Yield (day, stock records, decisions) for each of the last `sessions`
-    sessions with enough history, as the live build would have seen them."""
-    cache = B.load_json_cache(B.PRICE_CACHE)
-    highs = B.load_json_cache(B.HIGH_CACHE)
-    lows = B.load_json_cache(B.LOW_CACHE)
+    sessions with enough history, as the live build would have seen them.
+    caches = (closes, highs, lows) already loaded (the paper-trade replay)."""
+    if caches:
+        cache, highs, lows = caches
+    else:
+        cache = B.load_json_cache(B.PRICE_CACHE)
+        highs = B.load_json_cache(B.HIGH_CACHE)
+        lows = B.load_json_cache(B.LOW_CACHE)
     vols = B.load_json_cache(B.VOLUME_CACHE)
     bench = cache.get("__BENCH__", {})
     universe = B.read_universe()

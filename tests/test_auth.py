@@ -61,6 +61,25 @@ def test_lockout():
     assert not auth.locked("ip:1.2.3.4")
 
 
+def test_lockout_prunes_expired_entries():
+    auth._fails.clear()
+    old = time.time() - auth.FAIL_WINDOW - 5
+    for i in range(300):
+        auth._fails[f"ip:10.0.0.{i}"] = [old]
+    auth.record_failure("ip:1.2.3.4")
+    assert len(auth._fails) == 1 and "ip:1.2.3.4" in auth._fails
+
+
+def test_corrupt_users_file_returns_none_token(tmp_path, monkeypatch):
+    p = tmp_path / "users.json"
+    monkeypatch.setenv("NSE_RS_USERS", str(p))
+    monkeypatch.setenv("NSE_RS_SECRET", "test-secret-with-good-length")
+    auth.set_user("boss", "correct horse battery", "admin")
+    tok = auth.make_token("boss", auth.load_users()["boss"])
+    p.write_text("{corrupt")
+    assert auth.read_token(tok) is None
+
+
 @pytest.fixture
 def api(users):
     from fastapi.testclient import TestClient

@@ -110,7 +110,7 @@ def check_freshness():
     if not gen:
         return ["rs_data.json: no generation timestamp"]
     gen_dt = dt.datetime.strptime(gen, "%Y-%m-%d %H:%M")
-    age = dt.datetime.now() - gen_dt
+    age = dt.datetime.now(rs.IST).replace(tzinfo=None) - gen_dt
     if age > dt.timedelta(days=7):
         return [f"rs_data.json generated {age.days} days ago — build is stale"]
     return []

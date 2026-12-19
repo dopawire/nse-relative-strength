@@ -554,6 +554,8 @@ def repair_intraday_gap(cache, highs, lows, have, thresh, today=None, prov=None)
         if day not in candidates:
             candidates.append(day)
     repaired = []
+    fills = None
+    fills_dirty = False
     for day in candidates:
         if not (dt.date.fromisoformat(day) < today):
             continue                       # never a session in progress
@@ -579,12 +581,14 @@ def repair_intraday_gap(cache, highs, lows, have, thresh, today=None, prov=None)
                 filled += 1
             # stock bars: recorded + applied split/bonus-scaled (raw bhavcopy
             # prices don't match Yahoo's adjusted history)
-            fills = load_json_cache(OFFICIAL_FILLS)
-            filled += record_official_bars(
+            if fills is None:
+                fills = load_json_cache(OFFICIAL_FILLS)
+            n_rec = record_official_bars(
                 cache, day, [s for s in have if day not in cache.get(s, {})], fills,
                 bhavcopy_memo({day: bhav}))
-            apply_official_bars(cache, highs, lows, fills)
-            write_json_atomic(OFFICIAL_FILLS, fills)
+            if n_rec:
+                fills_dirty = True
+                filled += n_rec
             if filled:
                 repaired.append(day)
                 if prov is not None:
@@ -618,6 +622,9 @@ def repair_intraday_gap(cache, highs, lows, have, thresh, today=None, prov=None)
                 prov[day] = "intraday"
             print(f"Repaired {day} from intraday bars: {filled} symbols "
                   f"(Yahoo daily bars were null).")
+    if fills_dirty and fills is not None:
+        apply_official_bars(cache, highs, lows, fills)
+        write_json_atomic(OFFICIAL_FILLS, fills)
     if repaired:
         write_json_atomic(PRICE_CACHE, cache)
         write_json_atomic(HIGH_CACHE, highs)
@@ -754,12 +761,17 @@ def fill_stock_gaps(cache, highs, lows, have, today=None, extra_days=(),
         print("Replaced wrong Yahoo closes with NSE's: "
               + ", ".join(f"{d} {', '.join(s[:6])}{' …' if len(s) > 6 else ''}"
                           for d, s in sorted(fixed.items())))
-    if fills:
+    if fills and (recorded or fixed):
         apply_official_bars(cache, highs, lows, fills)
         write_json_atomic(OFFICIAL_FILLS, fills)
         write_json_atomic(PRICE_CACHE, cache)
         write_json_atomic(HIGH_CACHE, highs)
         write_json_atomic(LOW_CACHE, lows)
+    elif fills:
+        if apply_official_bars(cache, highs, lows, fills):
+            write_json_atomic(PRICE_CACHE, cache)
+            write_json_atomic(HIGH_CACHE, highs)
+            write_json_atomic(LOW_CACHE, lows)
     if recorded:
         print("Filled per-stock Yahoo gaps from NSE bhavcopy: "
               + ", ".join(f"{d} ({n})" for d, n in recorded.items()))
@@ -973,8 +985,7 @@ def save_rs_json(levels, breadth, meta, path, rotation=None, flows=None, post=No
         data["levels"].append(level_data)
     if post:
         post(data)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f)
+    write_json_atomic(path, data)
 
 
 # --------------------------------------------------------------------------- #
@@ -1318,11 +1329,13 @@ def main():
         print(f"IPO watch: {len(ipo)} new listing(s) awaiting their first "
               f"{WINDOW}-day ranking: {[i['s'] for i in ipo[:8]]}")
 
+    with open(MASTER_CSV, "rb") as fh:
+        master_sha = hashlib.sha256(fh.read()).hexdigest()
     meta = {
         "drange": f"{ref_dates[0]} → {ref_dates[-1]}" if ref_dates else "n/a",
         "window_dates": ref_dates,
         "gen": dt.datetime.now(IST).strftime("%Y-%m-%d %H:%M"),   # IST on CI too
-        "master_sha": hashlib.sha256(open(MASTER_CSV, "rb").read()).hexdigest(),
+        "master_sha": master_sha,
         "n_stocks": n_stocks,
         "n_window": n_window,
         "excluded": excluded,

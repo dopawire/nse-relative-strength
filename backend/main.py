@@ -35,33 +35,50 @@ ROOT = os.path.dirname(HERE)
 DATA_PATH = data_path("rs_data.json")
 STATIC_DIR = os.path.realpath(os.path.join(ROOT, "frontend", "dist"))
 
-# In-memory data — loaded at startup, replaced on /api/reload.
+# In-memory data — loaded at startup, replaced atomically on /api/reload.
 # None means "not loaded yet" (startup in progress).
 _data: dict | None = None
 _group_index: dict[int, dict] = {}   # gid -> group dict for O(1) lookup
 _data_mtime = 0.0                    # rs_data.json mtime when it was loaded
 _mtime_checked = 0.0
+_data_lock = threading.Lock()
+
+
+def _snapshot():
+    """Return a consistent (data, group_index) pair."""
+    with _data_lock:
+        return _data, _group_index
 
 
 def _load_data_from_disk():
     """Load rs_data.json into memory.  Called at startup and on /api/reload."""
     global _data, _group_index, _price_cache, _data_mtime
-    _price_cache = None          # per-stock charts re-read the fresh price cache
     if not os.path.exists(DATA_PATH):
         print(f"WARNING: {DATA_PATH} not found. Run build_rs.py first.")
-        _data = {"meta": {}, "levels": [], "breadth": None}
-        _group_index = {}
+        with _data_lock:
+            _data = {"meta": {}, "levels": [], "breadth": None}
+            _group_index = {}
+            _price_cache = None
         return
-    _data_mtime = os.path.getmtime(DATA_PATH)
-    with open(DATA_PATH) as f:
-        _data = json.load(f)
-    _group_index = {}
-    for lv in _data.get("levels", []):
+    try:
+        mtime = os.path.getmtime(DATA_PATH)
+        with open(DATA_PATH, encoding="utf-8") as f:
+            new_data = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"WARNING: could not reload {DATA_PATH}: {e}")
+        return
+    new_index = {}
+    for lv in new_data.get("levels", []):
         for g in lv.get("groups", []):
-            _group_index[g["id"]] = g
-    print(f"Loaded RS data: {len(_data.get('levels', []))} levels, "
-          f"{len(_group_index)} groups, "
-          f"generated {_data.get('meta', {}).get('gen', 'unknown')}")
+            new_index[g["id"]] = g
+    with _data_lock:
+        _data = new_data
+        _group_index = new_index
+        _data_mtime = mtime
+        _price_cache = None          # per-stock charts re-read the fresh price cache
+    print(f"Loaded RS data: {len(new_data.get('levels', []))} levels, "
+          f"{len(new_index)} groups, "
+          f"generated {new_data.get('meta', {}).get('gen', 'unknown')}")
 
 
 @asynccontextmanager
@@ -75,7 +92,10 @@ app = FastAPI(title="NSE Relative Strength", version="2.0.0", lifespan=lifespan,
 
 PUBLIC_API = {"/api/auth/login", "/api/health"}
 ADMIN_API = {("POST", "/api/update-prices"), ("POST", "/api/refresh-stocks"),
-             ("POST", "/api/reload"), ("PUT", "/api/watchlist")}
+             ("POST", "/api/reload"), ("GET", "/api/watchlist"), ("PUT", "/api/watchlist"),
+             ("GET", "/api/pipeline-status"),
+             # the paper account holds your capital and positions: admins only
+             ("GET", "/api/autotrade"), ("PUT", "/api/autotrade/settings")}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -93,11 +113,13 @@ def _maybe_reload():
     pick the new file up (checked at most every 5 s)."""
     global _mtime_checked
     now = time.time()
-    if now - _mtime_checked < 5:
-        return
-    _mtime_checked = now
+    with _data_lock:
+        if now - _mtime_checked < 5:
+            return
+        _mtime_checked = now
+        cur_mtime = _data_mtime
     try:
-        if os.path.getmtime(DATA_PATH) > _data_mtime:
+        if os.path.getmtime(DATA_PATH) > cur_mtime:
             _load_data_from_disk()
     except OSError:
         pass
@@ -181,7 +203,8 @@ def me(request: Request):
     return {"user": u["u"], "role": u["r"], "auth": auth.enabled(),
             "can": {"update_prices": admin,
                     "refresh_stocks": admin and importlib.util.find_spec("playwright") is not None,
-                    "edit_watchlist": admin}}
+                    "edit_watchlist": admin,
+                    "view_autotrade": admin}}
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -203,8 +226,9 @@ def _check_ready():
 @app.get("/api/meta", response_model=MetaResponse)
 def get_meta():
     _check_ready()
-    m = _data.get("meta", {})
-    levels = _data.get("levels", [])
+    data, _ = _snapshot()
+    m = data.get("meta", {})
+    levels = data.get("levels", [])
     return {
         "benchmark": BENCHMARK_NAME,
         "window": WINDOW,
@@ -224,16 +248,18 @@ def get_meta():
 @app.get("/api/levels", response_model=list[LevelSummary])
 def get_levels():
     _check_ready()
+    data, _ = _snapshot()
     return [
         {"key": lv["key"], "label": lv["label"], "n_groups": len(lv.get("groups", []))}
-        for lv in _data.get("levels", [])
+        for lv in data.get("levels", [])
     ]
 
 
 @app.get("/api/levels/{key}", response_model=LevelResponse)
 def get_level(key: str):
     _check_ready()
-    for lv in _data.get("levels", []):
+    data, _ = _snapshot()
+    for lv in data.get("levels", []):
         if lv["key"] == key:
             groups = []
             for g in lv.get("groups", []):
@@ -253,7 +279,8 @@ def get_level(key: str):
 @app.get("/api/groups/{gid}", response_model=GroupOut)
 def get_group(gid: int):
     _check_ready()
-    g = _group_index.get(gid)
+    _, group_index = _snapshot()
+    g = group_index.get(gid)
     if g is None:
         raise HTTPException(status_code=404, detail=f"Group {gid} not found")
     return GroupOut(
@@ -293,16 +320,21 @@ _price_cache: dict | None = None
 def _prices():
     """Lazy-load the raw price cache (needed for per-stock RS lines)."""
     global _price_cache
-    if _price_cache is None:
-        if ROOT not in sys.path:
-            sys.path.insert(0, ROOT)
-        import build_rs
-        try:
-            with open(build_rs.PRICE_CACHE) as fh:
-                _price_cache = json.load(fh)
-        except Exception:
-            _price_cache = {}
-    return _price_cache
+    with _data_lock:
+        if _price_cache is not None:
+            return _price_cache
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import build_rs
+    try:
+        with open(build_rs.PRICE_CACHE, encoding="utf-8") as fh:
+            loaded = json.load(fh)
+    except Exception:
+        loaded = {}
+    with _data_lock:
+        if _price_cache is None:
+            _price_cache = loaded
+        return _price_cache
 
 
 @app.get("/api/rotation", response_model=RotationResponse)
@@ -348,6 +380,63 @@ def put_watchlist(body: WatchlistIn):
     return {"symbols": _watchlist().write(body.symbols)}
 
 
+def _paper():
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
+    import paper_trade
+    return paper_trade
+
+
+def _replay_summary(led):
+    if not led:
+        return None
+    from rs_engine import autotrade as at
+    return {"start": led.get("start"), "asof": led.get("asof"), "capital": led.get("capital"),
+            "stats": at.stats(led), "by_setup": at.by_setup(led),
+            "bench_ret_pct": led.get("bench_ret_pct"),
+            "equity": led.get("equity", []), "bench": led.get("bench", []),
+            "trades": led.get("trades", [])[-300:]}
+
+
+@app.get("/api/autotrade")
+def get_autotrade():
+    """The paper trader (paper_trade.py): settings, tonight's orders, open
+    positions, closed trades, the equity curve and the last replay."""
+    from rs_engine import autotrade as at
+    pt = _paper()
+    S = pt.load_settings()
+    led = pt.read_json(pt.LEDGER, None)
+    return {"settings": {k: S[k] for k in (*pt.EDITABLE, "regime_mult", "stop_adr", "pullback_stop_adr",
+                                           "target_r", "partial", "trail_ema", "max_days",
+                                           "results_days", "exit_before_results", "limit_buffer_pct",
+                                           "slippage_pct", "max_stop_pct", "max_trigger_adr",
+                                           "sizing", "progressive")},
+            "ledger": None if not led else {**led, "history": (led.get("history") or [])[-200:]},
+            "stats": at.stats(led) if led else None,
+            "replay": _replay_summary(pt.read_json(pt.REPLAY, None))}
+
+
+class AutotradeSettingsIn(BaseModel):
+    capital: float | None = None
+    risk_pct: float | None = None
+    max_positions: int | None = None
+    max_orders: int | None = None
+    max_orders_mixed: int | None = None
+    max_position_pct: float | None = None
+    enabled: bool | None = None
+
+
+@app.put("/api/autotrade/settings")
+def put_autotrade_settings(body: AutotradeSettingsIn):
+    """Change the paper trader's sizing; applies from the next evening's plan
+    (capital only when the account is reset)."""
+    try:
+        S = _paper().save_settings({k: v for k, v in body.model_dump().items() if v is not None})
+    except ValueError as e:
+        raise HTTPException(400, detail=str(e))
+    return {"ok": True, "settings": {k: S[k] for k in _paper().EDITABLE}}
+
+
 @app.get("/api/flows", response_model=FlowsResponse)
 def get_flows():
     """FII / DII net cash-market flows by month and by session (NSE provisional, ₹ crore)."""
@@ -361,6 +450,7 @@ def get_stock(sym: str):
     """Per-stock RS line (stock / NIFTY 500) + its 21-day EMA — the
     TradingView-style chart — computed on demand from the price cache."""
     _check_ready()
+    data, _ = _snapshot()
     from rs_engine.maths import rs_line
     cache = _prices()
     ser = cache.get(sym)
@@ -371,10 +461,10 @@ def get_stock(sym: str):
     if not line:
         raise HTTPException(404, f"no benchmark overlap for: {sym}")
     days, rs, ema = line
-    name = next((m["n"] for lv in _data.get("levels", [])
+    name = next((m["n"] for lv in data.get("levels", [])
                  for g in lv.get("groups", []) for m in g.get("members", [])
                  if m["s"] == sym),
-                next((i["n"] for i in _data.get("meta", {}).get("ipo", [])
+                next((i["n"] for i in data.get("meta", {}).get("ipo", [])
                       if i["s"] == sym), ""))     # new listings aren't in a level
     return {"sym": sym, "name": name, "dates": days, "rs": rs,
             "ema21": ema, "ltp": ser[days[-1]],
@@ -385,7 +475,8 @@ def get_stock(sym: str):
 def reload_data():
     """Hot-reload rs_data.json after a daily pipeline run — no server restart needed."""
     _load_data_from_disk()
-    return {"status": "ok", "generated": _data.get("meta", {}).get("gen", "")}
+    data, _ = _snapshot()
+    return {"status": "ok", "generated": data.get("meta", {}).get("gen", "")}
 
 
 # ---- Pipeline runner (background subprocess) ----

@@ -6,14 +6,15 @@ import { fmtDate } from '../lib/format';
 import { stockIndex } from '../lib/market';
 import { useApp } from './AppContext';
 import {
-  IconBolt, IconFlow, IconHome, IconLayers, IconLogout, IconMenu, IconMoon, IconPulse, IconRefresh, IconRotate,
+  IconBolt, IconFlow, IconRobot, IconHome, IconLayers, IconLogout, IconMenu, IconMoon, IconPulse, IconRefresh, IconRotate,
   IconScan, IconSearch, IconSpark, IconSun, IconTarget, Logo,
 } from './Icons';
 import { StockModal } from './StockModal';
 
 const NAV = [
   { sec: null, items: [{ to: '/', label: 'Overview', icon: IconHome, end: true }] },
-  { sec: 'Decide', items: [{ to: '/focus', label: 'Focus', icon: IconTarget }, { to: '/swing', label: 'Swing setups', icon: IconBolt }] },
+  { sec: 'Decide', items: [{ to: '/focus', label: 'Focus', icon: IconTarget }, { to: '/swing', label: 'Swing setups', icon: IconBolt },
+    { to: '/autotrade', label: 'Auto-trader', icon: IconRobot }] },
   { sec: 'Rankings', items: [{ to: '/rankings/macro', label: 'Relative strength', icon: IconLayers }, { to: '/listings', label: 'New listings', icon: IconSpark }] },
   { sec: 'Market', items: [
     { to: '/breadth', label: 'Breadth', icon: IconPulse }, { to: '/rotation', label: 'Rotation', icon: IconRotate },
@@ -21,7 +22,7 @@ const NAV = [
 ];
 
 const TITLES: [RegExp, string, string][] = [
-  [/^\/$/, 'Overview', 'Dashboard'], [/^\/focus/, 'Where to focus', 'Decide'], [/^\/swing/, 'Swing setups', 'Decide'],
+  [/^\/$/, 'Overview', 'Dashboard'], [/^\/focus/, 'Where to focus', 'Decide'], [/^\/swing/, 'Swing setups', 'Decide'], [/^\/autotrade/, 'Auto-trader', 'Decide'],
   [/^\/rankings/, 'Relative strength', 'Rankings'], [/^\/listings/, 'New listings', 'Rankings'], [/^\/breadth/, 'Market breadth', 'Market'],
   [/^\/rotation/, 'Sector rotation', 'Market'], [/^\/flows/, 'FII / DII flows', 'Market'], [/^\/scans/, 'Scans', 'Market'],
 ];
@@ -93,10 +94,14 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const pollRef = useRef<number | null>(null);
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      if (pollRef.current != null) window.clearInterval(pollRef.current);
+    };
   }, []);
   const run = async (what: 'prices' | 'stocks') => {
     setOpen(false);
@@ -106,11 +111,12 @@ function UserMenu() {
     setRunning(what === 'prices' ? 'Updating prices…' : 'Refreshing listings…');
     toast('Started — this takes a few minutes');
     const t0 = Date.now();
-    const poll = window.setInterval(async () => {
+    if (pollRef.current != null) window.clearInterval(pollRef.current);
+    pollRef.current = window.setInterval(async () => {
       try {
         const s = await pipelineStatus();
         if (s.running && Date.now() - t0 < 20 * 60 * 1000) return;
-        window.clearInterval(poll);
+        if (pollRef.current != null) { window.clearInterval(pollRef.current); pollRef.current = null; }
         setRunning(null);
         if (s.last_result === 'ok') { await qc.invalidateQueries(); toast('Done — data updated'); }
         else toast(`Failed: ${(s.last_output || s.last_result || '').split('\n').filter(Boolean).slice(-2).join(' · ').slice(0, 160)}`);
@@ -138,7 +144,7 @@ function UserMenu() {
 }
 
 export function Layout() {
-  const { theme, toggleTheme } = useApp();
+  const { me, theme, toggleTheme } = useApp();
   const loc = useLocation();
   const meta = useMeta().data;
   const decide = useDecide().data;
@@ -175,7 +181,7 @@ export function Layout() {
         </div>
         {NAV.map(g => <div key={g.sec ?? 'top'}>
           {g.sec && <div className="nav-sec">{g.sec}</div>}
-          {g.items.map(it => <NavLink key={it.to} to={it.to} end={'end' in it ? it.end : false}
+          {g.items.filter(it => it.to !== '/autotrade' || me.can.view_autotrade !== false).map(it => <NavLink key={it.to} to={it.to} end={'end' in it && it.end === true}
             className={({ isActive }) => `nav-link ${isActive || (it.to.startsWith('/rankings') && loc.pathname.startsWith('/rankings')) ? 'active' : ''}`}>
             <it.icon />{it.label}
             {it.to === '/swing' && decide && <span className="nav-count">{decide.breakouts.length}</span>}

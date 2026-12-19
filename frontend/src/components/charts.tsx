@@ -1,6 +1,6 @@
 // Hand-drawn SVG charts: sparkline, line chart, breadth oscillator, paired
 // bars (FII / DII) and a donut.  Every chart has a hover crosshair / tooltip.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { axisCr, fmtDate, MON } from '../lib/format';
 
 /** container width via ResizeObserver */
@@ -22,7 +22,10 @@ interface TipState { x: number; y: number; body: ReactNode }
 function Tip({ tip, width }: { tip: TipState | null; width: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tw, setTw] = useState(120);
-  useEffect(() => { if (ref.current) setTw(ref.current.offsetWidth); });
+  useEffect(() => {
+    const w = ref.current?.offsetWidth;
+    if (w && w !== tw) setTw(w);
+  }, [tip, tw]);
   if (!tip) return null;
   const left = tip.x + 14 + tw > width ? Math.max(0, tip.x - tw - 14) : tip.x + 14;
   return <div ref={ref} className="tip" style={{ left, top: Math.max(0, tip.y - 44) }}>{tip.body}</div>;
@@ -287,13 +290,14 @@ export function Donut({ segs, total, line1, line2 }: { segs: DonutSeg[]; total: 
 /** smooth area sparkline (KPI cards), coloured by the last value's sign or a fixed colour */
 export function AreaSpark({ values, color, height = 36, zero = false }: { values: number[]; color?: string; height?: number; zero?: boolean }) {
   const [ref, W] = useWidth<HTMLDivElement>(200);
+  const rawId = useId();
+  const id = `g-${rawId.replace(/:/g, '')}`;
   if (values.length < 2) return <div ref={ref} />;
   const lo = Math.min(...values, zero ? 0 : Infinity), hi = Math.max(...values, zero ? 0 : -Infinity), rng = hi - lo || 1;
   const X = (i: number) => (W * i) / (values.length - 1);
   const Y = (v: number) => 2 + (height - 4) * (1 - (v - lo) / rng);
   const c = color ?? (values[values.length - 1] >= 0 ? 'var(--pos)' : 'var(--neg)');
   const line = values.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
-  const id = `g${Math.round(Math.random() * 1e9)}`;
   return (
     <div ref={ref} className="chart">
       <svg width={W} height={height} aria-hidden="true">

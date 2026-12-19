@@ -20,6 +20,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import threading
@@ -27,10 +28,11 @@ import time
 
 from rs_engine.config import DATA_DIR
 
+_log = logging.getLogger(__name__)
 COOKIE = "nse_rs_session"
 SESSION_DAYS = int(os.environ.get("NSE_RS_SESSION_DAYS", "14"))
 ROLES = ("admin", "viewer")
-MAX_FAILS, FAIL_WINDOW = 10, 15 * 60
+MAX_FAILS, FAIL_WINDOW, MAX_FAIL_KEYS = 10, 15 * 60, 10000
 
 _lock = threading.Lock()
 _fails: dict[str, list[float]] = {}
@@ -121,9 +123,17 @@ def authenticate(name, password, path=None):
 
 
 # ---------------------------------------------------------------- sessions
+_secret_warned = False
+
+
 def _secret():
+    global _secret_warned
     env = os.environ.get("NSE_RS_SECRET")
     if env:
+        if not _secret_warned and (env == "change-me" or len(env) < 16):
+            _secret_warned = True
+            _log.warning("NSE_RS_SECRET is weak or still set to the example value — "
+                         "set a random secret (openssl rand -hex 32)")
         return env.encode()
     path = os.path.join(DATA_DIR, ".secret_key")
     with _lock:
@@ -165,7 +175,10 @@ def read_token(token, path=None, now=None):
         return None
     if data.get("x", 0) < (now or time.time()):
         return None
-    u = load_users(path).get(data.get("u"))
+    try:
+        u = load_users(path).get(data.get("u"))
+    except (OSError, ValueError):
+        return None
     if u is None or u.get("v", 1) != data.get("v"):
         return None
     return {"u": data["u"], "r": u["role"]}
@@ -174,6 +187,17 @@ def read_token(token, path=None, now=None):
 # ---------------------------------------------------------------- lockout
 def _recent(key, now):
     return [t for t in _fails.get(key, []) if now - t < FAIL_WINDOW]
+
+
+def _prune_fails(now):
+    expired = [k for k, ts in _fails.items() if not any(now - t < FAIL_WINDOW for t in ts)]
+    for k in expired:
+        _fails.pop(k, None)
+    if len(_fails) > MAX_FAIL_KEYS:
+        # drop oldest-updated keys first to cap memory under spray attacks
+        order = sorted(_fails.items(), key=lambda kv: max(kv[1]) if kv[1] else 0)
+        for k, _ in order[:len(_fails) - MAX_FAIL_KEYS]:
+            _fails.pop(k, None)
 
 
 def locked(*keys, now=None):
@@ -185,6 +209,8 @@ def locked(*keys, now=None):
 def record_failure(*keys, now=None):
     now = now or time.time()
     with _lock:
+        if len(_fails) >= 256:
+            _prune_fails(now)
         for k in keys:
             _fails[k] = _recent(k, now) + [now]
 

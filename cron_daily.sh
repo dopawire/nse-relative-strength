@@ -13,8 +13,11 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 . ./find_python.sh
 
-# log file (Docker: on the data volume)
+# log file (Docker: on the data volume) with simple size-based rotation (5 MB)
 LOG="${NSE_RS_LOG:-run.log}"
+if [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 5242880 ]; then
+    mv -f "$LOG" "${LOG}.1"
+fi
 
 # exported (set -a): send_brief.py reads the Telegram settings too
 if [ -f "$HOME/.config/nse-rs/notify.env" ]; then
@@ -71,6 +74,11 @@ fi
 if [ "${TELEGRAM_NOTIFY_OK:-0}" = "1" ]; then
     notify "✅ nse-rs daily build + audit OK ($(date '+%F %T'))"
 fi
+
+# paper trader: apply today's session to last night's orders, plan
+# tomorrow's, Telegram the result (paper_trade.py; private files next to
+# the watchlist)
+"$PY" paper_trade.py >> "$LOG" 2>&1 || notify "⚠️ nse-rs paper trader failed — see run.log"
 
 # evening brief + watchlist alerts → Telegram (no-op without a bot token;
 # once per session)
