@@ -18,8 +18,8 @@ S = at.settings_with_defaults({"slippage_pct": 0, "risk_pct": 0.75, "stop_adr": 
                                 "regime_mult": {"mixed": 0.5}})
 
 
-def flat_bars(n=30, c=100.0, h=101.0, l=99.0, start=1):
-    return [(f"2026-10-{d:02d}", c, h, l) for d in range(start, start + n)][-n:]
+def flat_bars(n=30, c=100.0, h=101.0, lo=99.0, start=1):
+    return [(f"2026-10-{d:02d}", c, h, lo) for d in range(start, start + n)][-n:]
 
 
 def member(**kw):
@@ -30,7 +30,7 @@ def member(**kw):
 
 
 def test_breakout_levels_cap_the_stop_at_one_adr():
-    bars = flat_bars(10, c=100, h=102, l=90)            # range low 10% under: too wide
+    bars = flat_bars(10, c=100, h=102, lo=90)            # range low 10% under: too wide
     trig, stop, limit, _ = at.levels("breakout", member(), bars, S)
     assert trig > 102 and trig == at.tick_up(trig)
     assert stop == at.tick_down(trig * (1 - 0.03))      # 1 ADR under the trigger
@@ -38,18 +38,18 @@ def test_breakout_levels_cap_the_stop_at_one_adr():
 
 
 def test_breakout_levels_use_the_range_low_when_tighter():
-    bars = flat_bars(10, c=100, h=101, l=99.5)
+    bars = flat_bars(10, c=100, h=101, lo=99.5)
     trig, stop, _, _ = at.levels("breakout", member(), bars, S)
     assert stop == at.tick_down(99.5 - at.TICK)
 
 
 def test_trigger_too_far_is_skipped():
-    bars = flat_bars(9, c=100, h=101, l=99) + [("2026-10-20", 92.0, 101.0, 91.0)]
+    bars = flat_bars(9, c=100, h=101, lo=99) + [("2026-10-20", 92.0, 101.0, 91.0)]
     assert at.levels("breakout", member(), bars, S) is None     # 10% above the close, ADR 3%
 
 
 def test_htf_broken_out_is_skipped_and_early_trigger_used():
-    bars = flat_bars(20, c=100, h=101, l=99)
+    bars = flat_bars(20, c=100, h=101, lo=99)
     assert at.levels("htf", member(htf={"bo": 2, "p": 120}), bars, S) is None
     trig, stop, _, note = at.levels("htf", member(htf={"bo": None, "p": 115, "et": 102, "es": 94, "eb": None}), bars, S)
     assert 102 < trig < 103 and stop < 94 and "early" in note
@@ -140,7 +140,7 @@ def test_unfilled_orders_expire_and_time_stop():
 
 
 def test_plan_skips_held_and_risk_off():
-    bars = flat_bars(30, c=100, h=101, l=99.5)
+    bars = flat_bars(30, c=100, h=101, lo=99.5)
     dec = {"asof": "2026-10-30", "regime": {"level": "on"}, "hot": ["Hot"],
            "breakouts": ["ABC", "DEF"], "pullbacks": [], "ipos": [], "weekly": [], "htf": []}
     members = {"ABC": member(), "DEF": member(s="DEF", n="Def")}
@@ -155,7 +155,7 @@ def test_plan_skips_held_and_risk_off():
 
 
 def test_results_ahead_blocks_entry():
-    bars = flat_bars(30, c=100, h=101, l=99.5)
+    bars = flat_bars(30, c=100, h=101, lo=99.5)
     dec = {"asof": "2026-10-30", "regime": {"level": "on"}, "hot": [],
            "breakouts": ["ABC"], "pullbacks": [], "ipos": [], "weekly": [], "htf": []}
     assert at.shortlist(dec, {"ABC": member(ev="2026-11-05 Results")}, lambda s: bars, S) == []
@@ -270,7 +270,7 @@ def test_compose_includes_caught_up_events():
 
 
 def test_htf_missing_pivot_returns_none():
-    bars = flat_bars(20, c=100, h=101, l=99)
+    bars = flat_bars(20, c=100, h=101, lo=99)
     assert at.levels("htf", member(htf={"bo": None}), bars, S) is None
 
 

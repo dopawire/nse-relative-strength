@@ -40,7 +40,7 @@ import math
 from datetime import date as _date, timedelta as _timedelta
 
 from rs_engine.config import CORP_ACTION_JUMP
-from rs_engine.decide import (HTF_RULES, N_BREAKOUTS, N_HTF, N_IPOS, N_PULLBACKS, N_WEEKLY,
+from rs_engine.decide import (N_BREAKOUTS, N_HTF, N_IPOS, N_PULLBACKS, N_WEEKLY,
                               deliv_high, deliv_weak, htf_dry, setup_bonus, tight)
 
 # Tuned on a one-year replay (Nov 2025 – Nov 2026, paper_trade.py --replay):
@@ -369,15 +369,15 @@ def step(ledger, day, bar_of, ema_of, ev_of, S):
         bar = bar_of(p["sym"])
         if not bar:
             continue
-        c, h, l = bar
+        c, h, lo = bar
         prev = p.get("last") or p["entry"]
         if prev > 0 and abs(c / prev - 1) > CORP_ACTION_JUMP:
             # unadjusted split/demerger jump — don't trigger a fake stop-out
             ledger["events"].append({"t": "skip", "date": day, "sym": p["sym"],
                                      "reason": "corporate-action jump (>40%) — stop check skipped"})
             continue
-        if l <= p["stop"]:
-            px = p["stop"] if h >= p["stop"] else (h + l) / 2
+        if lo <= p["stop"]:
+            px = p["stop"] if h >= p["stop"] else (h + lo) / 2
             _close_out(ledger, p, p["qty"], px, day,
                        "breakeven stop" if p.get("partial") else "stop", S)
         else:
@@ -388,7 +388,7 @@ def step(ledger, day, bar_of, ema_of, ev_of, S):
                 q = int(p["qty"] * S["partial"])
                 if S["partial"] > 0:
                     q = min(max(1, q), p["qty"])
-                    _close_out(ledger, p, q, max(tgt, l), day, f"{S['target_r']:g}R target", S)
+                    _close_out(ledger, p, q, max(tgt, lo), day, f"{S['target_r']:g}R target", S)
                 p["partial"] = True
                 p["stop"] = max(p["stop"], p["entry"])
             if p["qty"] > 0:
@@ -409,15 +409,15 @@ def step(ledger, day, bar_of, ema_of, ev_of, S):
         bar = bar_of(o["sym"])
         if not bar or bar[1] < o["trig"]:
             continue
-        c, h, l = bar
-        if l > o["limit"]:
+        c, h, lo = bar
+        if lo > o["limit"]:
             ledger["events"].append({"t": "skip", "date": day, "sym": o["sym"],
                                      "reason": f"gapped above the ₹{o['limit']:g} limit — not chased"})
             continue
         if len(ledger["positions"]) >= S["max_positions"]:
             ledger["events"].append({"t": "skip", "date": day, "sym": o["sym"], "reason": "position limit reached"})
             continue
-        px = _slip(o["trig"] if l <= o["trig"] else o["limit"], S, sell=False)
+        px = _slip(o["trig"] if lo <= o["trig"] else o["limit"], S, sell=False)
         qty = min(o["qty"], int(ledger["cash"] // px))
         if qty <= 0:
             ledger["events"].append({"t": "skip", "date": day, "sym": o["sym"], "reason": "not enough cash"})
@@ -428,7 +428,7 @@ def step(ledger, day, bar_of, ema_of, ev_of, S):
              "partial": False, "days": 0, "last": c, "realised": 0.0}
         ledger["events"].append({"t": "buy", "date": day, "sym": o["sym"], "qty": qty, "px": px,
                                  "stop": o["stop"], "kind": o["kind"]})
-        if l <= p["stop"]:                      # stopped out the day it filled
+        if lo <= p["stop"]:                      # stopped out the day it filled
             _close_out(ledger, p, qty, p["stop"], day, "stop (same day)", S)
         else:
             p["days"] = 1
