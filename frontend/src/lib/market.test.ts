@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Level, Member } from '../api/types';
 import { axisCr, crore, fmtDate, fmtPrice, median, parseEvent, sgn, shortName } from './format';
-import { flowRows, isGainer, memberPasses, NO_FILTERS, rebase, rotStartIndex, scanGroups, stockIndex } from './market';
+import { flowRows, isGainer, memberPasses, NO_FILTERS, rebase, ROT_RANGES, rotStartIndex, scanGroups, stockIndex } from './market';
 import { tvList, tvSections, tvSym } from './tv';
 
 const mem = (s: string, over: Partial<Member> = {}): Member => ({
@@ -60,7 +60,9 @@ describe('ranking filters', () => {
 describe('rotation periods', () => {
   const dates = ['2026-07-28', '2026-07-29', '2026-07-30', '2026-07-31', '2026-10-30'];
   it('base session = same date N months back, or the last before it', () => {
+    expect(ROT_RANGES['1M']).toBe(1);
     expect(rotStartIndex(dates, 3)).toBe(2);              // 30-Oct − 3M = 30-Jul
+    expect(rotStartIndex(['2026-09-29', '2026-09-30', '2026-10-30'], 1)).toBe(1);   // 30-Oct − 1M = 30-Sep
     expect(rotStartIndex(dates, 0)).toBe(0);
     expect(rotStartIndex(['2026-02-27', '2026-03-02', '2026-05-31'], 3)).toBe(0);   // → 28-Feb → 27-Feb close
     expect(rebase([2, 4, 6], 1)).toEqual([1, 1.5]);

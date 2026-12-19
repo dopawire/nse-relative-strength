@@ -284,3 +284,19 @@ def test_purge_off_session_bars():
     out = b.purge_off_session(cache, highs, {}, {}, ["A", "B", "OLD"], sessions)
     assert out == {"A": 1} and "2026-11-08" not in cache["A"] and highs["A"] == {}
     assert cache["OLD"] == {"2026-01-01": 5}          # before the calendar starts: untouched
+
+
+def test_ipo_watch_trims_pre_relist_stale_jump():
+    from rs_engine.snapshot import build_ipo_watch
+    uni = [{"sym": "TANFACIND", "name": "Tanfac Industries", "macro": "Commodities",
+            "sector": "Chem", "industry": "Chem", "basic": "Chem"}]
+    cache = {"TANFACIND": {
+        "2026-12-08": 14.45, "2026-12-09": 14.45,
+        "2026-12-15": 3654.8, "2026-12-16": 3494.9,
+    }}
+    bench = {"2026-12-08": 100.0, "2026-12-09": 100.0, "2026-12-15": 100.0, "2026-12-16": 100.0}
+    out = build_ipo_watch(uni, cache, {"TANFACIND"}, bench)
+    assert len(out) == 1
+    row = out[0]
+    assert row["first"] == "2026-12-15" and row["days"] == 2
+    assert row["base"] == 3654.8 and row["ret"] == pytest.approx(-4.38, abs=0.05)

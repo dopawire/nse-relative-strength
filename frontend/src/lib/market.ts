@@ -47,7 +47,7 @@ export function memberPasses(m: Member, f: Filters, groupMatch: boolean, watch: 
 }
 
 // ---------------------------------------------------------------- rotation
-export const ROT_RANGES: Record<string, number> = { '3M': 3, '6M': 6, '1Y': 12, All: 0 };
+export const ROT_RANGES: Record<string, number> = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12, All: 0 };
 
 /** Index of the base session: the close on (or the last one before) the same
  *  calendar date `months` earlier than the latest date (30-Oct − 3M → 30-Jul;

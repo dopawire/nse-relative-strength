@@ -62,6 +62,11 @@ def patch_rs_data():
     with open(RS_DATA, encoding="utf-8") as f:
         data = json.load(f)
     data["flows"] = flows.build_flows()
+    # Keep Focus/Swing regime check ("FIIs net buyers this month") in sync
+    # with the patched monthly flow total.
+    if data.get("decide"):
+        from rs_engine.decide import decide_from_rs_data
+        data["decide"] = decide_from_rs_data(data)
     tmp = RS_DATA + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)

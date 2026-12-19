@@ -73,6 +73,7 @@ export function Focus() {
     </div>
     <p className="foot">How it's decided: sectors with ≥ 5 stocks are ranked on 1M (30%) and 3M (20%) median return vs the average stock,
       share above the 50-day EMA (20%), share of RS ≥ 80 leaders (15%) and the group's RS_STS% (15%).
-      Leading / Improving / Weakening / Lagging compare 3M and 1M with the average stock. Size classes are ranked the same way. Not investment advice.</p>
+      Leading / Improving / Weakening / Lagging compare 3M and 1M with the average stock.
+      Size classes are ranked on 1M (35%), 3M (20%), share above the 50-day EMA (25%), RS ≥ 80 leaders (10%) and share within 10% of a 52-week high (10%). Not investment advice.</p>
   </>;
 }

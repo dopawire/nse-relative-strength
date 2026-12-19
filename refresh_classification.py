@@ -313,10 +313,12 @@ def _read_archive():
 
 def _drop_from_archive(symbols):
     rows = [r for r in _read_archive() if r["symbol"].upper() not in symbols]
-    with open(DELISTED, "w", newline="", encoding="utf-8") as f:
+    tmp = DELISTED + ".tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS + ["delisted_on"])
         w.writeheader()
         w.writerows(rows)
+    os.replace(tmp, DELISTED)
 
 
 def restore_still_trading(master, prices):

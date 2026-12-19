@@ -110,7 +110,7 @@ def build_ipo_watch(universe, cache, excluded, bench=None):
     out-/under-performance vs it.  Plus the RS line + EMA21 (`bench` given)
     so the UI can chart them even where the /api/stock endpoint isn't
     available (static site)."""
-    from rs_engine.maths import rs_line
+    from rs_engine.maths import last_break_date, rs_line
     out = []
     for u in universe:
         sym = u["sym"]
@@ -120,6 +120,11 @@ def build_ipo_watch(universe, cache, excluded, bench=None):
         unclassified = not any(u.get(k) for k in ("macro", "sector", "industry", "basic"))
         if not ser or (len(ser) >= WINDOW and not unclassified):
             continue
+        # Drop stale pre-relist Yahoo carry bars on new listings (e.g.
+        # TANFACIND 14.45 → 3654.8); leave long-lived unclassified stocks intact
+        brk = last_break_date(ser, len(ser))
+        if brk and (not unclassified or len(ser) < WINDOW):
+            ser = {d: v for d, v in ser.items() if d >= brk}
         first = min(ser)
         entry = {"s": sym, "n": u["name"], "first": first,
                  "days": len(ser), "ltp": round(ser[max(ser)], 2),

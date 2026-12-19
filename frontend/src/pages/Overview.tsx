@@ -72,7 +72,11 @@ export function Overview() {
   const listOf = (k: SetupKey) => (D[k] ?? []) as string[];
   const screens: [keyof NonNullable<typeof s20>, string][] = [
     ['brk', 'Breakout watch'], ['pb', 'Pullbacks'], ['ipo', 'IPO bases'], ['wkl', 'Weekly trend'], ['htf', 'High tight flags']];
-  const maxEx = Math.max(0.01, ...screens.map(([k]) => Math.abs(((s20?.[k] as { ex?: number } | null)?.ex) ?? 0)));
+  const maxEx = Math.max(
+    0.01,
+    Math.abs(s20?.focus?.avg ?? 0),
+    ...screens.map(([k]) => Math.abs(((s20?.[k] as { ex?: number } | null)?.ex) ?? 0)),
+  );
   const focusNames = D.focus;
 
   return <>

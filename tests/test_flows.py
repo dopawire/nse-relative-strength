@@ -107,6 +107,29 @@ def test_refresh_flows_main_patches_rs_data(tmp_path, monkeypatch):
     assert rf.main() == 0                          # already current: no fetch
 
 
+def test_patch_rs_data_updates_decide_fii_check(tmp_path, monkeypatch):
+    import json
+    import refresh_flows as rf
+    monkeypatch.setattr(flows, "MONTHLY", str(tmp_path / "m.csv"))
+    monkeypatch.setattr(flows, "DAILY", str(tmp_path / "d.csv"))
+    rs_file = tmp_path / "rs.json"
+    monkeypatch.setattr(rf, "RS_DATA", str(rs_file))
+    flows.write_csv(str(tmp_path / "m.csv"), "month", {"2026-12": _rec(-5000, 3000)})
+    flows.write_csv(str(tmp_path / "d.csv"), "date", {"2026-12-18": _rec(-5000, 3000)})
+    stale = {
+        "meta": {"window_dates": ["2026-12-18"]},
+        "levels": [{"key": "macro", "groups": [{"name": "X", "members": [{"s": "AAA", "n": "A", "e": [1, 1, 1, 1, 1]}]}]}],
+        "breadth": {"osc": [10.0], "market": {"ema": [1, 1, 1, 1, 1]}},
+        "flows": {"months": [{"m": "2026-12", "fii": 100.0, "dii": 0.0}]},
+        "decide": {"asof": "2026-12-18", "regime": {"level": "on", "pass": 6, "known": 6, "checks": []}},
+    }
+    rs_file.write_text(json.dumps(stale))
+    assert rf.patch_rs_data() is True
+    out = json.loads(rs_file.read_text())
+    fii_chk = next(c for c in out["decide"]["regime"]["checks"] if "FIIs" in c["t"])
+    assert fii_chk["ok"] is False and "5,000" in fii_chk["v"]
+
+
 def test_archive_backfill_is_net_only_and_never_overwrites(tmp_path):
     html = ('<script>{"days":[{"date":"2026-11-20T00:00:00","fii_cash":[{"category":"FII/FPI",'
             '"net_value":10308.42,"created_at":"x"},{"category":"DII","net_value":-4859.8}],"fii_oi":[]},'
