@@ -490,6 +490,11 @@ input[type=checkbox]{accent-color:var(--accent);cursor:pointer}
 .seg button+button{border-left:1px solid var(--border)}
 .seg button.on{background:var(--sc-1);color:#fff}
 .scan-body{display:grid;grid-template-columns:240px 1fr;gap:18px;padding:18px 20px;align-items:start}
+.scan-help{padding:14px 20px 18px;border-top:1px solid var(--border);font-size:13px;line-height:1.6;color:var(--text-soft)}
+.scan-help b{color:var(--text)}
+.scan-help p{margin:0 0 8px}
+.scan-help ul{margin:0 0 8px;padding-left:18px}
+.scan-help li{margin:3px 0}
 .scan-viz{position:relative}
 .scan-donut{width:100%;max-width:230px;display:block;margin:0 auto}
 .sd-track{stroke:var(--bg-inset)}
@@ -641,5 +646,5 @@ input[type=checkbox]{accent-color:var(--accent);cursor:pointer}
   .dc-answer-t{font-size:16.5px}
   .fl-body{padding-left:16px;padding-right:16px}
   .scan-body{grid-template-columns:1fr}
-  .scan-head,.scan-body{padding-left:16px;padding-right:16px}
+  .scan-head,.scan-body,.scan-help{padding-left:16px;padding-right:16px}
 }

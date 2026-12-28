@@ -42,16 +42,22 @@ A website (FastAPI backend + React frontend in `frontend/`, served on
   badged **NEW · Nd** and ranked over their days since listing — sorted by
   RS% together with the other stocks, but kept out of the group index until they have a full
   window (so a 2-day-old stock can't swing its group).
-- **Scans** tab — scan summary of the **1-month gainers** (up ≥ 14% over 20
-  sessions, average daily traded value ≥ ₹10 crore, price ≥ ₹100 — the rule
-  that best reproduced a reference scan), by Sector, Sub-industry or **Market
+- **Scans** tab — scan summary of the **1-month gainers** (up over 20
+  sessions by ≥ 8% for a large cap, ≥ 11% for a mid cap, ≥ 14% for the rest —
+  a 14% month is ordinary for a small cap but rare for a NIFTY 100 stock, so
+  one bar left the large-cap row empty most months; average daily traded value
+  ≥ ₹10 crore, price ≥ ₹100), by Sector, Sub-industry or **Market
   cap**: a donut of the split plus stock count, share of the list, "x of N"
   of the whole group, median **RS rating** (1-99, weighted 12-month
   performance vs all stocks) and median 3M return, plus the **whole group's**
   1-day and 1-week change (equal-weight average of all its stocks).  Size
   classes come from NSE's NIFTY 100 / Midcap 150 / Smallcap 250 lists
   (`nse_cap_classes.csv`, refreshed daily); other stocks are Micro, or "No
-  market cap" in their first month.
+  market cap" in their first month.  A "How to read this" box under the
+  table explains it: read **Of the group** first (the share of all the
+  group's stocks on the list — concentration, not raw count), RS / 3M say
+  whether the gainers were already leaders, and a red Group 1W with gainers
+  near their highs marks leaders holding up in a falling group.
 - **FII / DII** tab — monthly **net** cash-market flows of foreign (FII/FPI)
   and domestic (DII) institutions since Jun 2014 as paired bars (1Y / 3Y /
   5Y / All), the running month marked "to <date>", with totals and a

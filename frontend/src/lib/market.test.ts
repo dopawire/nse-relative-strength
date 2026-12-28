@@ -87,6 +87,10 @@ describe('stock index + scans', () => {
   it('counts 1-month gainers by group', () => {
     expect(isGainer(gainer('A', 'Large'))).toBe(true);
     expect(isGainer(mem('B', { m1: 20, tv: 5, l: 500 }))).toBe(false);          // too thin
+    expect(isGainer(mem('C', { m1: 9, tv: 50, l: 500, cap: 'Large' }))).toBe(true);    // large caps: 8%
+    expect(isGainer(mem('D', { m1: 9, tv: 50, l: 500, cap: 'Mid' }))).toBe(false);     // mid caps: 11%
+    expect(isGainer(mem('E', { m1: 12, tv: 50, l: 500, cap: 'Mid' }))).toBe(true);
+    expect(isGainer(mem('F', { m1: 12, tv: 50, l: 500, cap: 'Small' }))).toBe(false);  // others: 14%
     const sg = scanGroups(stockIndex(levels), 'cap');
     expect(sg.keys).toEqual(['Large', 'Small']);
     expect(sg.count('Large')).toBe(1);

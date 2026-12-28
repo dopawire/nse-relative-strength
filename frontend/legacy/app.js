@@ -1734,10 +1734,12 @@
   // =========================================================================
   // SCANS: scan summary of the 1-month gainers by sector / sub-industry / size
   // =========================================================================
-  // 1-month gainer: up >= 14% over 20 sessions, average daily traded value
-  // >= ₹10 crore (20 sessions), price >= ₹100 — the rule that best reproduces
-  // the reference scan (12-Nov-2026: 99 stocks, 17 / 17 / 15 / 50 by size).
-  const GAINER = { minGain: 14, minTurnoverCr: 10, minPrice: 100 };
+  // 1-month gainer: up >= 8% (large) / 11% (mid) / 14% (small, micro, new)
+  // over 20 sessions, average daily traded value >= ₹10 crore (20 sessions),
+  // price >= ₹100.  A 14% month is ordinary for a small cap but rare for a
+  // NIFTY 100 stock, so bigger companies count from a lower bar.
+  const GAINER = { minGain: 14, minGainByCap: { Large: 8, Mid: 11 }, minTurnoverCr: 10, minPrice: 100 };
+  const gainerCut = cap => GAINER.minGainByCap[cap] ?? GAINER.minGain;
   const SCAN_DIMS = [['sector', 'Sector', 'sectors'], ['basic', 'Sub-industry', 'sub-industries'],
     ['cap', 'Market cap', 'sizes']];
   const CAP_ORDER = ['Large', 'Mid', 'Small', 'Micro', 'New'];
@@ -1793,7 +1795,7 @@
   function drawScans() {
     const dim = state.scan.dim;
     const all = stockIndex();
-    const hits = all.filter(m => m.m1 != null && m.m1 >= GAINER.minGain
+    const hits = all.filter(m => m.m1 != null && m.m1 >= gainerCut(m.cap)
       && m.tv != null && m.tv >= GAINER.minTurnoverCr && m.l != null && m.l >= GAINER.minPrice);
     const groupOf = m => (dim === 'cap' ? (m.cap || 'New') : m[dim]);
     const total = new Map(), by = new Map(), members = new Map();
@@ -1859,7 +1861,7 @@
     $.content.innerHTML = `<div class="scan-card">
       <div class="scan-head">
         <div><div class="scan-title">Scan summary · 1-month gainers</div>
-          <div class="scan-sub">${n} stocks · as of ${/^\d{4}-\d\d-\d\d$/.test(asOf) ? fmtDay(asOf) : '—'}</div></div>
+          <div class="scan-sub">${n} stocks up ≥ 8% (large) / 11% (mid) / 14% (small, micro) in 20 sessions · as of ${/^\d{4}-\d\d-\d\d$/.test(asOf) ? fmtDay(asOf) : '—'}</div></div>
         <div class="seg">${SCAN_DIMS.map(([k, v]) => `<button type="button" data-dim="${k}" class="${k === dim ? 'on' : ''}">${v}</button>`).join('')}</div>
       </div>
       <div class="scan-body">
@@ -1871,6 +1873,21 @@
             <th title="whole group: average 1-week (5-session) change of all its stocks (not just the gainers)">Group 1W</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="8" class="brd-empty">No 1-month gainers today.</td></tr>'}</tbody>
         </table></div>
+      </div>
+      <div class="scan-help">
+        <p><b>How to read this.</b> Each row is a group — a size, or a sector / sub-industry with the buttons above.
+          A large cap counts from +8% in a month, a mid cap from +11%, the rest from +14%: a 14% month is ordinary
+          for a small cap but rare for a NIFTY 100 stock.</p>
+        <ul>
+          <li><b>Of the group</b> — read this first: the share of <i>all</i> the group's stocks on the list.
+            3% of 2,000 micro caps is scattered noise; 10% of the small caps, or 20–30% of a sub-industry, is real strength.</li>
+          <li><b>RS / 3M</b> — middle RS rating and 3-month return of the group's gainers: RS 85+ means leaders that were
+            already strong, a low RS means a bounce from lows.</li>
+          <li><b>Group 1D / 1W</b> — the average move of every stock in the group, not just the gainers. Red while the
+            gainers hold near their highs = leaders holding up against a falling group.</li>
+        </ul>
+        <p>When every Group 1W is red and the list is short, the market is pulling back: watch the stocks that hold up
+          rather than buying breakouts. A grey row means none of that group's stocks cleared its bar this month.</p>
       </div>
     </div>`;
 

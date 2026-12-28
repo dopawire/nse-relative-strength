@@ -71,12 +71,17 @@ export function rebase(rs: number[], start: number): number[] {
 }
 
 // ---------------------------------------------------------------- scans
-export const GAINER = { minGain: 14, minTurnoverCr: 10, minPrice: 100 };
+/** The 1-month gain a stock needs, by size: a 14% month is ordinary for a
+ *  small cap but rare for a NIFTY 100 stock, so large and mid caps count
+ *  from a lower bar (else the Large row is empty most months). */
+export const GAINER = { minGain: 14, minGainByCap: { Large: 8, Mid: 11 } as Record<string, number>, minTurnoverCr: 10, minPrice: 100 };
+export const gainerCut = (cap?: string | null) => GAINER.minGainByCap[cap ?? ''] ?? GAINER.minGain;
 export type ScanDim = 'sector' | 'basic' | 'cap';
 
-/** 1-month gainers: up ≥ 14% over 20 sessions, ≥ ₹10 cr/day, price ≥ ₹100. */
+/** 1-month gainers: up ≥ 8% (large) / 11% (mid) / 14% (others) over 20
+ *  sessions, ≥ ₹10 cr/day, price ≥ ₹100. */
 export const isGainer = (m: Member) =>
-  m.m1 != null && m.m1 >= GAINER.minGain && m.tv != null && m.tv >= GAINER.minTurnoverCr && m.l != null && m.l >= GAINER.minPrice;
+  m.m1 != null && m.m1 >= gainerCut(m.cap) && m.tv != null && m.tv >= GAINER.minTurnoverCr && m.l != null && m.l >= GAINER.minPrice;
 
 export function scanGroups(all: Stock[], dim: ScanDim) {
   const groupOf = (m: Stock) => (dim === 'cap' ? m.cap || 'New' : m[dim]);

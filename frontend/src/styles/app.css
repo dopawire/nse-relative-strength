@@ -236,6 +236,10 @@ a.btn:hover { text-decoration: none; }
 .note b { color: var(--text); font-weight: 600; }
 .note-box { margin: 0 16px 12px; padding: 10px 12px; border-left: 2px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); font-size: 12.5px; line-height: 1.6; border-radius: 0 6px 6px 0; }
 .note-box b { color: var(--text); font-weight: 600; }
+.scan-help { margin-top: 12px; font-size: 13px; }
+.scan-help p { margin: 0 0 8px; }
+.scan-help ul { margin: 0 0 8px; padding-left: 18px; }
+.scan-help li { margin: 3px 0; }
 .foot { color: var(--text-3); font-size: 12px; line-height: 1.6; margin-top: 16px; }
 .sec-num { color: var(--text-3); font-weight: 500; font-variant-numeric: tabular-nums; margin-right: 2px; }
 .eyebrow { font-size: 12px; color: var(--text-3); }
