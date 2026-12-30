@@ -2085,7 +2085,7 @@ TBOTEK,TBO Tek Limited,EQ,INE673O01025,Consumer Discretionary,Consumer Services,
 TBZ,Tribhovandas Bhimji Zaveri Limited,EQ,INE760L01018,Consumer Discretionary,Consumer Durables,Consumer Durables,Gems Jewellery and Watches
 TCC,TCC Concept Limited,EQ,INE887D01016,Consumer Discretionary,Consumer Services,Retailing,Internet & Catalogue Retail
 TCI,Transport Corporation of India Limited,EQ,INE688A01022,Services,Services,Transport Services,Logistics Solution Provider
-TCIEXP,TCI Express Limited,EQ,INE586V01016,Services,Services,Transport Services,Logistics Solution Provider
+TCIEXG,TCI Express Limited,EQ,INE586V01016,Services,Services,Transport Services,Logistics Solution Provider
 TCIFINANCE,TCI Finance Limited,BE,INE911B01018,Financial Services,Financial Services,Finance,Non Banking Financial Company (NBFC)
 TCPLPACK,TCPL Packaging Limited,EQ,INE822C01015,Industrials,Capital Goods,Industrial Products,Packaging
 TCS,Tata Consultancy Services Limited,EQ,INE467B01029,Information Technology,Information Technology,IT - Software,Computers - Software & Consulting
@@ -2674,3 +2674,6 @@ UJINPHARMA,Ujin Pharma Limited,EQ,INE2J9C01014,Commodities,Chemicals,Chemicals &
 ANJALILAB,Anjali LabTech Limited,EQ,INE1L8901028,Consumer Discretionary,Consumer Durables,Consumer Durables,Gems Jewellery and Watches
 CAMLIN-RE1,Camlin Fine Sciences Limited-RE,BE,INE052I20024,Commodities,Chemicals,Chemicals & Petrochemicals,Specialty Chemicals
 RAJVIR,Rajvir Industries Limited,BZ,INE011H01014,Consumer Discretionary,Textiles,Textiles & Apparels,Other Textile Products
+KBUILD,Krishna Buildspace Limited,BE,INE1L6W01015,,,,
+SDE,Sagar Defence Engineering Limited,EQ,INE0H1W01021,,,,
+SUPREET,Supreet Chemicals Limited,EQ,INE0LDS01021,,,,
